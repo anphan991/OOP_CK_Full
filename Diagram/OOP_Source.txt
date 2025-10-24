@@ -1,0 +1,3360 @@
+_Account.java:
+package org.example.finman.core;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.example.finman.enums.AccountType;
+import org.example.finman.util.Ids;
+import org.example.finman.value.Money;
+
+public class Account {
+    private final String accountId;
+    private String name;
+    private Money balance;
+    private AccountType type;
+    private boolean isActive;
+
+    @JsonCreator
+    public Account(@JsonProperty("name") String name, @JsonProperty("balance") Money balance, @JsonProperty("type") AccountType type) {
+        this.accountId = Ids.shortId();
+        this.name = name;
+        this.balance = balance;
+        this.type = type;
+        this.isActive = true;
+    }
+
+    public String getAccountId() { return accountId; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public Money getBalance() { return balance; }
+
+    public AccountType getType() { return type; }
+    public void setType(AccountType type) { this.type = type; }
+
+    public boolean isActive() { return isActive; }
+    public void setActive(boolean active) { this.isActive = active; }
+
+    public void updateBalance(Money delta) {
+        this.balance = this.balance.add(delta);
+    }
+
+    @Override
+    public String toString() {
+        return "%s (%s) - %s".formatted(name, type, balance);
+    }
+}
+
+
+_AccountReport.java:
+package org.example.finman.core;
+
+import org.example.finman.value.Money;
+
+import java.time.LocalDate;
+
+public class AccountReport extends Report {
+
+    private final String accountName;
+    private final Money startBalance;
+    private final Money endBalance;
+
+    public AccountReport(String title,
+                         LocalDate generatedDate,
+                         Report.DateRange period,
+                         String accountName,
+                         Money startBalance,
+                         Money endBalance) {
+        super(title, generatedDate, period);
+        this.accountName = accountName;
+        this.startBalance = startBalance;
+        this.endBalance = endBalance;
+    }
+
+    @Override
+    public void display() {
+        System.out.println("=== Account Report ===");
+        System.out.println("Account: " + accountName);
+        System.out.println("Period : " + period.getFrom() + " → " + period.getTo());
+        System.out.println("Start  : " + startBalance);
+        System.out.println("End    : " + endBalance);
+    }
+
+    public String getAccountName() { return accountName; }
+    public Money getStartBalance() { return startBalance; }
+    public Money getEndBalance() { return endBalance; }
+}
+
+
+ApplicationData.java:
+package org.example.finman.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class ApplicationData {
+    private List<Account> accounts;
+    private List<Transaction> transactions;
+    private List<Category> categories;
+    private List<LoanRecord> loanRecords;
+    private List<SavingsGoal> savingsGoals;
+    private User user;
+
+    public ApplicationData() {
+        this.accounts = new ArrayList<>();
+        this.transactions = new ArrayList<>();
+        this.categories = new ArrayList<>();
+        this.loanRecords = new ArrayList<>();
+        this.savingsGoals = new ArrayList<>();
+        this.user = new User();
+    }
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
+
+    public List<Account> getAccounts() { return accounts; }
+    public List<Transaction> getTransactions() { return transactions; }
+    public List<Category> getCategories() { return categories; }
+    public List<LoanRecord> getLoans() { return loanRecords; }
+    public List<SavingsGoal> getSavingsGoals() { return savingsGoals; }
+}
+
+
+_Category.java:
+package org.example.finman.core;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.example.finman.enums.CategoryType;
+import org.example.finman.util.Ids;
+
+public class Category {
+    private final String categoryId;
+    private String name;
+    private CategoryType type;
+
+    @JsonCreator
+    public Category(@JsonProperty("name")String name, @JsonProperty("type")CategoryType type) {
+        this.categoryId = Ids.shortId();
+        this.name = name;
+        this.type = type;
+    }
+
+    public String getCategoryId() { return categoryId; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public CategoryType getType() { return type; }
+    public void setType(CategoryType type) { this.type = type; }
+
+    @Override
+    public String toString() {
+        return name + " (" + type + ")";
+    }
+}
+
+
+_Expense.java:
+package org.example.finman.core;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.example.finman.value.Money;
+import java.util.Date;
+
+public class Expense extends Transaction {
+    private Account sourceAccount;
+
+    @JsonCreator
+    public Expense(@JsonProperty("amount")Money amount, @JsonProperty("date")Date date, @JsonProperty("description")String description, @JsonProperty("category")Category category, @JsonProperty("sourceAccount")Account sourceAccount) {
+        super(amount, date, description, category);
+        this.sourceAccount = sourceAccount;
+    }
+
+    public Account getSourceAccount() { return this.sourceAccount; }
+
+    public void setSourceAccount(Account sourceAccount) { this.sourceAccount = sourceAccount; }
+}
+
+
+_Forecast.java:
+package org.example.finman.core;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public class Forecast {
+    private final List<ForecastPoint> items;
+
+    public Forecast(List<ForecastPoint> items) {
+        this.items = new ArrayList<>(items);
+    }
+
+    public List<ForecastPoint> getItems() {
+        return Collections.unmodifiableList(items);
+    }
+
+    public void display() {
+        System.out.println("=== Financial Forecast ===");
+        for (ForecastPoint p : items) {
+            System.out.println(p.getDate() + " → " + p.getValue());
+        }
+    }
+}
+
+
+_ForecastPoint.java:
+package org.example.finman.core;
+import org.example.finman.value.Money;
+
+import java.time.LocalDate;
+
+public class ForecastPoint {
+    private final LocalDate date;
+    private final Money value;
+
+    public ForecastPoint(LocalDate date, Money value) {
+        this.date = date;
+        this.value = value;
+    }
+
+    public LocalDate getDate() {
+        return date;
+    }
+
+    public Money getValue() {
+        return value;
+    }
+
+    @Override
+    public String toString() {
+        return date + " → " + value;
+    }
+}
+
+_Income.java:
+package org.example.finman.core;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.example.finman.value.Money;
+import java.util.Date;
+
+public class Income extends Transaction {
+    private Account destination;
+
+    @JsonCreator
+    public Income(@JsonProperty("amount")Money amount, @JsonProperty("date")Date date, @JsonProperty("description")String description, @JsonProperty("category")Category category, @JsonProperty("destination")Account destination) {
+        super(amount, date, description, category);
+        this.destination = destination;
+    }
+
+    public Account getDestination() { return destination; }
+    public void setDestination(Account destination) { this.destination = destination; }
+
+    @Override
+    public String toString() {
+        return "Income: " + description + " +" + amount + " → " + destination.getName();
+    }
+}
+
+
+_IncomeExpenseReport.java:
+package org.example.finman.core;
+
+import org.example.finman.value.Money;
+
+import java.time.LocalDate;
+import java.util.Map;
+
+/** Báo cáo Thu/Chi theo khoảng thời gian. */
+public class IncomeExpenseReport extends Report {
+
+    private final Money totalIncome;
+    private final Money totalExpense;
+    private final Money netFlow;
+    private final Map<String, Money> spendingByCategory;
+
+    public IncomeExpenseReport(String title,
+                               LocalDate generatedDate,
+                               Report.DateRange period,
+                               Money totalIncome,
+                               Money totalExpense,
+                               Money netFlow,
+                               Map<String, Money> spendingByCategory) {
+        super(title, generatedDate, period);
+        this.totalIncome = totalIncome;
+        this.totalExpense = totalExpense;
+        this.netFlow = netFlow;
+        this.spendingByCategory = spendingByCategory;
+    }
+
+    @Override
+    public void display() {
+        System.out.println("=== Income/Expense Report ===");
+        System.out.println("Period: " + period.getFrom() + " → " + period.getTo());
+        System.out.println("Total Income : " + totalIncome);
+        System.out.println("Total Expense: " + totalExpense);
+        System.out.println("Net Flow     : " + netFlow);
+        System.out.println("--- Spending by Category ---");
+        for (var e : spendingByCategory.entrySet()) {
+            System.out.printf("%-20s : %s%n", e.getKey(), e.getValue());
+        }
+    }
+
+    public Money getTotalIncome() { return totalIncome; }
+    public Money getTotalExpense() { return totalExpense; }
+    public Money getNetFlow() { return netFlow; }
+    public Map<String, Money> getSpendingByCategory() { return spendingByCategory; }
+}
+
+
+_Jar.java:
+package org.example.finman.core;
+
+import org.example.finman.enums.JarType;
+import org.example.finman.util.Ids;
+import org.example.finman.value.Money;
+
+import java.util.Objects;
+
+public class Jar {
+    private final String jarId;
+    private String name;
+    private JarType type;
+    private double percentage;
+    private Money currentAmount;
+
+    public Jar(String name, JarType type, double percentage, Money amount) {
+        this.jarId = Ids.shortId();
+        this.name = Objects.requireNonNull(name);
+        this.type = Objects.requireNonNull(type);
+        this.percentage = percentage;
+        this.currentAmount = Objects.requireNonNull(amount);
+    }
+
+    public String getJarId() { return jarId; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = Objects.requireNonNull(name); }
+
+    public JarType getType() { return type; }
+    public void setType(JarType type) { this.type = Objects.requireNonNull(type); }
+
+    public double getPercentage() { return percentage; }
+    public void setPercentage(double percentage) { this.percentage = percentage; }
+
+    public Money getCurrentAmount() { return currentAmount; }
+    public void setCurrentAmount(Money amount) { this.currentAmount = Objects.requireNonNull(amount); }
+}
+
+
+_Lending.java:
+package org.example.finman.core;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.example.finman.enums.InterestType;
+import org.example.finman.value.Money;
+
+import java.util.Date;
+import java.util.Objects;
+
+public class Lending extends LoanRecord {
+    private String borrower; // bạn cho ai vay
+
+    @JsonCreator
+    public Lending(@JsonProperty("principal")Money principal, @JsonProperty("interestRate")double interestRate, @JsonProperty("interestType")InterestType interestType,
+                   @JsonProperty("issueDate")Date issueDate, @JsonProperty("dueDate")Date dueDate, @JsonProperty("borrower")String borrower) {
+        super(principal, interestRate, interestType, issueDate, dueDate);
+        this.borrower = Objects.requireNonNull(borrower);
+    }
+
+    public String getBorrower() { return borrower; }
+    public void setBorrower(String borrower) { this.borrower = Objects.requireNonNull(borrower); }
+}
+
+
+_Loan.java:
+package org.example.finman.core;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.example.finman.enums.InterestType;
+import org.example.finman.value.Money;
+
+import java.util.Date;
+import java.util.Objects;
+
+public class Loan extends LoanRecord {
+    private String lender; // bạn đi vay từ ai
+
+    @JsonCreator
+    public Loan(@JsonProperty("principal")Money principal, @JsonProperty("interestRate")double interestRate, @JsonProperty("interestType")InterestType interestType,
+                @JsonProperty("issueDate")Date issueDate, @JsonProperty("dueDate")Date dueDate, @JsonProperty("lender")String lender) {
+        super(principal, interestRate, interestType, issueDate, dueDate);
+        this.lender = Objects.requireNonNull(lender);
+    }
+
+    public String getLender() { return lender; }
+    public void setLender(String lender) { this.lender = Objects.requireNonNull(lender); }
+}
+
+
+_LoanRecord.java:
+package org.example.finman.core;
+
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import org.example.finman.enums.InterestType;
+import org.example.finman.enums.LoanStatus;
+import org.example.finman.util.Ids;
+import org.example.finman.value.Money;
+
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+@JsonTypeInfo(
+        use = JsonTypeInfo.Id.NAME,
+        include = JsonTypeInfo.As.PROPERTY,
+        property = "@type"
+)
+@JsonSubTypes({
+        @JsonSubTypes.Type(value = Lending.class, name = "lending"),
+        @JsonSubTypes.Type(value = Loan.class, name = "loan"),
+})
+
+public abstract class LoanRecord {
+    private final String loanId;
+    protected Money principal;
+    protected double interestRate;           // ví dụ 0.12 = 12%/năm
+    protected InterestType interestType;     // SIMPLE / COMPOUND
+    protected Date issueDate;
+    protected Date dueDate;
+    protected LoanStatus status;
+    protected final List<Payment> paymentHistory;
+    protected boolean settled;
+
+    protected LoanRecord(Money principal, double interestRate, InterestType interestType,
+                         Date issueDate, Date dueDate) {
+        this.loanId = Ids.shortId();
+        this.principal = Objects.requireNonNull(principal);
+        this.interestRate = interestRate;
+        this.interestType = Objects.requireNonNull(interestType);
+        this.issueDate = Objects.requireNonNull(issueDate);
+        this.dueDate = Objects.requireNonNull(dueDate);
+        this.status = LoanStatus.ONGOING;
+        this.paymentHistory = new ArrayList<>();
+        this.settled = false;
+    }
+
+    public String getLoanId() { return loanId; }
+    public Money getPrincipal() { return principal; }
+    public double getInterestRate() { return interestRate; }
+    public InterestType getInterestType() { return interestType; }
+    public Date getIssueDate() { return issueDate; }
+    public Date getDueDate() { return dueDate; }
+    public List<Payment> getPaymentHistory() { return Collections.unmodifiableList(paymentHistory); }
+    public boolean isSettled() { return settled; }
+    public LoanStatus getStatus() { return status; }
+    public void setStatus(LoanStatus status) { this.status = status; }
+    public void setSettled(boolean settled) { this.settled = settled; }
+
+    public void addPayment(Payment p) { paymentHistory.add(Objects.requireNonNull(p)); }
+
+    /** Lãi tính đến “bây giờ” theo năm (365.25 ngày). */
+    public double calculateInterest() {
+        long days = ChronoUnit.DAYS.between(issueDate.toInstant(), new Date().toInstant());
+        if (days <= 0) return 0.0;
+
+        double years = days / 365.25;
+        double pv = principal.getAmount().doubleValue();
+
+        if (interestType == InterestType.SIMPLE) {
+            return pv * interestRate * years;
+        } else { // COMPOUND (gộp năm)
+            return pv * Math.pow(1 + interestRate, years) - pv;
+        }
+    }
+
+    /** Số tiền còn nợ = gốc + lãi – tổng các khoản đã trả. */
+    public double getRemainingBalance() {
+        double totalOwed = principal.getAmount().doubleValue() + calculateInterest();
+        double paid = paymentHistory.stream()
+                .mapToDouble(p -> p.getAmount().getAmount().doubleValue())
+                .sum();
+        return totalOwed - paid;
+    }
+}
+
+
+_LoanReport.java:
+package org.example.finman.core;
+
+import org.example.finman.value.Money;
+
+import java.time.LocalDate;
+
+/** Báo cáo tổng quan các khoản vay/cho vay. */
+public class LoanReport extends Report {
+
+    private final Money totalPrincipalBorrowed; // tổng gốc đã VAY
+    private final Money totalPrincipalLent;     // tổng gốc đã CHO VAY
+    private final Money remainingDebt;          // nợ còn lại (chỉ tính các khoản mình VAY)
+
+    public LoanReport(String title,
+                      LocalDate generatedDate,
+                      Report.DateRange period,
+                      Money totalPrincipalBorrowed,
+                      Money totalPrincipalLent,
+                      Money remainingDebt) {
+        super(title, generatedDate, period);
+        this.totalPrincipalBorrowed = totalPrincipalBorrowed;
+        this.totalPrincipalLent = totalPrincipalLent;
+        this.remainingDebt = remainingDebt;
+    }
+
+    @Override
+    public void display() {
+        System.out.println("=== Loan Report ===");
+        System.out.println("Period: " + period.getFrom() + " → " + period.getTo());
+        System.out.println("Total Borrowed: " + totalPrincipalBorrowed);
+        System.out.println("Total Lent    : " + totalPrincipalLent);
+        System.out.println("Remaining Debt: " + remainingDebt);
+    }
+
+    public Money getTotalPrincipalBorrowed() { return totalPrincipalBorrowed; }
+    public Money getTotalPrincipalLent() { return totalPrincipalLent; }
+    public Money getRemainingDebt() { return remainingDebt; }
+}
+
+
+_Payment.java:
+package org.example.finman.core;
+
+import org.example.finman.util.Ids;
+import org.example.finman.value.Money;
+
+import java.util.Date;
+import java.util.Objects;
+
+public final class Payment {
+    private final String paymentId;
+    private final Money amount;
+    private final Date date;
+
+    public Payment(Money amount, Date date) {
+        this.paymentId = Ids.shortId();
+        this.amount = Objects.requireNonNull(amount);
+        if (amount.getAmount().signum() < 0) {
+            throw new IllegalArgumentException("Payment amount cannot be negative.");
+        }
+        this.date = Objects.requireNonNull(date);
+    }
+
+    public String getPaymentId() { return paymentId; }
+    public Money getAmount() { return amount; }
+    public Date getDate() { return date; }
+}
+
+
+_Reminder.java:
+package org.example.finman.core;
+
+import org.example.finman.util.Ids;
+
+import java.util.Date;
+import java.util.Objects;
+
+public class Reminder {
+    private final String reminderId;
+    private String title;
+    private Date dueDate;
+    private boolean sent;
+
+    public Reminder(String title, Date dueDate, boolean sent) {
+        this.reminderId = Ids.shortId();
+        this.title = Objects.requireNonNull(title);
+        this.dueDate = Objects.requireNonNull(dueDate);
+        this.sent = sent;
+    }
+
+    public String getReminderId() { return reminderId; }
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = Objects.requireNonNull(title); }
+
+    public Date getDueDate() { return dueDate; }
+    public void setDueDate(Date dueDate) { this.dueDate = Objects.requireNonNull(dueDate); }
+
+    public boolean isSent() { return sent; }
+    public void setSent(boolean sent) { this.sent = sent; }
+}
+
+
+_Report.java:
+package org.example.finman.core;
+
+import org.example.finman.value.Money;
+
+import java.time.LocalDate;
+
+public abstract class Report {
+    protected final String title;
+    protected final LocalDate generatedDate;
+    protected final DateRange period;
+
+    protected Report(String title, LocalDate generatedDate, DateRange period) {
+        this.title = title;
+        this.generatedDate = generatedDate;
+        this.period = period;
+    }
+
+    public abstract void display();
+
+    public String getTitle() { return title; }
+    public LocalDate getGeneratedDate() { return generatedDate; }
+    public DateRange getPeriod() { return period; }
+
+    public static class DateRange {
+        private final LocalDate from;
+        private final LocalDate to;
+
+        public DateRange(LocalDate from, LocalDate to) { this.from = from; this.to = to; }
+        public LocalDate getFrom() { return from; }
+        public LocalDate getTo() { return to; }
+    }
+
+    protected String fmt(Money m) { return m.toString(); }
+}
+
+
+_SavingsGoal.java:
+package org.example.finman.core;
+
+import org.example.finman.util.Ids;
+import org.example.finman.value.Money;
+
+import java.util.Date;
+import java.util.Objects;
+
+public class SavingsGoal {
+    private final String savingsGoalId;
+    private String name;
+    private Money targetAmount;
+    private Money currentAmount;
+    private Date deadline;
+
+    public SavingsGoal(String name, Money targetAmount, Money currentAmount, Date deadline) {
+        this.savingsGoalId = Ids.shortId();
+        this.name = Objects.requireNonNull(name);
+        this.targetAmount = Objects.requireNonNull(targetAmount);
+        this.currentAmount = Objects.requireNonNull(currentAmount);
+        this.deadline = Objects.requireNonNull(deadline);
+    }
+
+    public String getSavingsGoalId() { return savingsGoalId; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = Objects.requireNonNull(name); }
+
+    public Money getTargetAmount() { return targetAmount; }
+    public void setTargetAmount(Money targetAmount) { this.targetAmount = Objects.requireNonNull(targetAmount); }
+
+    public Money getCurrentAmount() { return currentAmount; }
+    public void setCurrentAmount(Money currentAmount) { this.currentAmount = Objects.requireNonNull(currentAmount); }
+
+    public Date getDeadline() { return deadline; }
+    public void setDeadline(Date deadline) { this.deadline = Objects.requireNonNull(deadline); }
+}
+
+
+_Transaction.java:
+package org.example.finman.core;
+
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import org.example.finman.util.Ids;
+import org.example.finman.value.Money;
+
+import java.util.Date;
+
+@JsonTypeInfo(
+        use = JsonTypeInfo.Id.NAME,
+        include = JsonTypeInfo.As.PROPERTY,
+        property = "@type"
+)
+@JsonSubTypes({
+        @JsonSubTypes.Type(value = Income.class, name = "income"),
+        @JsonSubTypes.Type(value = Expense.class, name = "expense"),
+        @JsonSubTypes.Type(value = Transfer.class, name = "transfer")
+})
+public abstract class Transaction {
+    protected final String transactionId;
+    protected final Money amount;
+    protected final Date date;
+    protected final String description;
+    protected final Category category;
+
+    protected Transaction(Money amount, Date date, String description, Category category) {
+        this.transactionId = Ids.shortId();
+        this.amount = amount;
+        this.date = date;
+        this.description = description;
+        this.category = category;
+    }
+
+    public String getTransactionId() { return transactionId; }
+    public Money getAmount() { return amount; }
+    public Date getDate() { return date; }
+    public String getDescription() { return description; }
+    public Category getCategory() { return category; }
+}
+
+
+_Transfer.java:
+package org.example.finman.core;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.example.finman.value.Money;
+import java.util.Date;
+
+public class Transfer extends Transaction {
+    private Account sourceAccount;
+    private Account destinationAccount;
+
+    @JsonCreator
+    public Transfer(@JsonProperty("amount")Money amount, @JsonProperty("date")Date date, @JsonProperty("description")String description, @JsonProperty("category")Category category,
+                    @JsonProperty("sourceAccount")Account sourceAccount, @JsonProperty("destinationAccount")Account destinationAccount) {
+        super(amount, date, description, category);
+        this.sourceAccount = sourceAccount;
+        this.destinationAccount = destinationAccount;
+    }
+
+    public Account getSourceAccount() { return this.sourceAccount; }
+    public void setSourceAccount(Account sourceAccount) { this.sourceAccount = sourceAccount; }
+
+    public Account getDestinationAccount() { return this.destinationAccount; }
+    public void setDestinationAccount(Account destinationAccount) { this.destinationAccount = destinationAccount; }
+}
+
+
+_User.java:
+package org.example.finman.core;
+
+import org.example.finman.util.Ids;
+
+import java.util.*;
+
+public class User {
+    private final String userId;
+    private final List<Account> accounts;
+    private final List<Transaction> transactions;
+    private final List<LoanRecord> loanRecords;
+    private final List<Category> categories;
+    private final List<SavingsGoal> savingsGoals;
+    private final List<Jar> jars;
+    private final List<Reminder> reminders;
+
+    public User() {
+        this.userId = Ids.shortId();
+        this.accounts = new ArrayList<>();
+        this.transactions = new ArrayList<>();
+        this.loanRecords = new ArrayList<>();
+        this.categories = new ArrayList<>();
+        this.savingsGoals = new ArrayList<>();
+        this.jars = new ArrayList<>();
+        this.reminders = new ArrayList<>();
+    }
+
+    public String getUserId() { return userId; }
+
+    public List<Account> getAccounts() { return Collections.unmodifiableList(accounts); }
+    public List<Transaction> getTransactions() { return Collections.unmodifiableList(transactions); }
+    public List<LoanRecord> getLoanRecords() { return Collections.unmodifiableList(loanRecords); }
+    public List<Category> getCategories() { return Collections.unmodifiableList(categories); }
+    public List<SavingsGoal> getSavingsGoals() { return Collections.unmodifiableList(savingsGoals); }
+    public List<Jar> getJars() { return Collections.unmodifiableList(jars); }
+    public List<Reminder> getReminders() { return Collections.unmodifiableList(reminders); }
+
+    // Accounts
+    public void addAccount(Account a) { accounts.add(Objects.requireNonNull(a)); }
+    public boolean removeAccountById(String id) { return accounts.removeIf(ac -> ac.getAccountId().equals(id)); }
+
+    // Transactions
+    public void addTransaction(Transaction t) { transactions.add(Objects.requireNonNull(t)); }
+    public boolean removeTransactionById(String id) { return transactions.removeIf(tx -> tx.getTransactionId().equals(id)); }
+
+    // Loans
+    public void addLoanRecord(LoanRecord lr) { loanRecords.add(Objects.requireNonNull(lr)); }
+    public boolean removeLoanRecordById(String id) { return loanRecords.removeIf(lr -> lr.getLoanId().equals(id)); }
+
+    // Categories
+    public void addCategory(Category c) { categories.add(Objects.requireNonNull(c)); }
+    public boolean removeCategoryById(String id) { return categories.removeIf(c -> c.getCategoryId().equals(id)); }
+
+    // Savings
+    public void addSavingsGoal(SavingsGoal g) { savingsGoals.add(Objects.requireNonNull(g)); }
+    public boolean removeSavingsGoalById(String id) { return savingsGoals.removeIf(g -> g.getSavingsGoalId().equals(id)); }
+
+    // Jars / Reminders
+    public void addJar(Jar j) { jars.add(Objects.requireNonNull(j)); }
+    public void addReminder(Reminder r) { reminders.add(Objects.requireNonNull(r)); }
+}
+
+
+_AccoubtType.java:
+package org.example.finman.enums;
+
+public enum AccountType {
+    BANK("Tài khoản ngân hàng"),
+    CASH("Tiền mặt"),
+    E_WALLET("Ví điện tử"),
+    OTHER("Khác");
+
+    private final String displayName;
+
+    AccountType(String displayName) { this.displayName = displayName; }
+    public String getDisplayName() { return displayName; }
+
+    public static AccountType fromStringSafe(String s) {
+        if (s == null) return OTHER;
+        try { return AccountType.valueOf(s.trim().toUpperCase()); }
+        catch (IllegalArgumentException ex) { return OTHER; }
+    }
+}
+
+
+_CategoryType.java:
+package org.example.finman.enums;
+
+public enum CategoryType {
+    INCOME("Thu nhập"),
+    EXPENSE("Chi tiêu");
+
+    private final String displayName;
+
+    CategoryType(String displayName) { this.displayName = displayName; }
+    public String getDisplayName() { return displayName; }
+
+    public static CategoryType fromStringSafe(String s) {
+        if (s == null) return EXPENSE;
+        try { return CategoryType.valueOf(s.trim().toUpperCase()); }
+        catch (IllegalArgumentException ex) { return EXPENSE; }
+    }
+}
+
+
+_InterestType.java:
+package org.example.finman.enums;
+
+public enum InterestType {
+    SIMPLE("Lãi đơn"),
+    COMPOUND("Lãi kép");
+
+    private final String displayName;
+
+    InterestType(String displayName) { this.displayName = displayName; }
+    public String getDisplayName() { return displayName; }
+
+    public static InterestType fromStringSafe(String s) {
+        if (s == null) return SIMPLE;
+        try { return InterestType.valueOf(s.trim().toUpperCase()); }
+        catch (IllegalArgumentException ex) { return SIMPLE; }
+    }
+}
+
+
+_JarType.java:
+package org.example.finman.enums;
+
+/** 6 chiếc lọ quản lý tài chính. */
+public enum JarType {
+    NECESSITIES("Chi tiêu thiết yếu"),
+    FINANCIAL_FREEDOM("Tự do tài chính/đầu tư"),
+    EDUCATION("Giáo dục"),
+    LONG_TERM_SAVINGS("Tiết kiệm dài hạn"),
+    PLAY("Hưởng thụ"),
+    GIVE("Cho đi/Từ thiện");
+
+    private final String displayName;
+
+    JarType(String displayName) { this.displayName = displayName; }
+    public String getDisplayName() { return displayName; }
+
+    public static JarType fromStringSafe(String s) {
+        if (s == null) return NECESSITIES;
+        try { return JarType.valueOf(s.trim().toUpperCase()); }
+        catch (IllegalArgumentException ex) { return NECESSITIES; }
+    }
+}
+
+
+_LoanStatus.java:
+package org.example.finman.enums;
+
+public enum LoanStatus {
+    ONGOING("Đang vay/cho vay"),
+    PAID("Đã tất toán"),
+    OVERDUE("Quá hạn"),
+    CANCELED("Huỷ");
+
+    private final String displayName;
+
+    LoanStatus(String displayName) { this.displayName = displayName; }
+    public String getDisplayName() { return displayName; }
+
+    public static LoanStatus fromStringSafe(String s) {
+        if (s == null) return ONGOING;
+        try { return LoanStatus.valueOf(s.trim().toUpperCase()); }
+        catch (IllegalArgumentException ex) { return ONGOING; }
+    }
+}
+
+
+_FinanceManager.java:
+package org.example.finman.manager;
+
+import org.example.finman.core.*;
+import org.example.finman.enums.AccountType;
+import org.example.finman.value.Money;
+
+import java.util.*;
+import java.util.Date;
+
+public final class FinanceManager {
+    private final ApplicationData data;
+
+    public FinanceManager(ApplicationData data) {
+        this.data = Objects.requireNonNull(data, "data");
+    }
+
+    //Accounts
+
+    public Account addAccount(String name, Money initialBalance, AccountType type) {
+        Account a = new Account(name, initialBalance, type);
+        data.getAccounts().add(a);
+        return a;
+    }
+
+    public void renameAccount(String accountId, String newName) {
+        Account a = findAccountById(accountId)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found: " + accountId));
+        a.setName(newName);
+    }
+
+    public boolean deleteAccount(String accountId) {
+        Optional<Account> a = findAccountById(accountId);
+        a.ifPresent(acc -> data.getAccounts().remove(acc));
+        return a.isPresent();
+    }
+
+    //Transactions
+
+    public Income addIncome(Money amount, Date date, String description, Category category, String destinationAccountId) {
+        Account dst = findAccountById(destinationAccountId)
+                .orElseThrow(() -> new IllegalArgumentException("Destination account not found: " + destinationAccountId));
+        return addIncome(amount, date, description, category, dst);
+    }
+
+    public Income addIncome(Money amount, Date date, String description, Category category, Account destinationAccount) {
+        Income inc = new Income(amount, date, description, category, destinationAccount);
+        data.getTransactions().add(inc);
+        destinationAccount.updateBalance(amount);
+        return inc;
+    }
+
+    public Expense addExpense(Money amount, Date date, String description, Category category, String sourceAccountId) {
+        Account src = findAccountById(sourceAccountId)
+                .orElseThrow(() -> new IllegalArgumentException("Source account not found: " + sourceAccountId));
+        return addExpense(amount, date, description, category, src);
+    }
+
+    public Expense addExpense(Money amount, Date date, String description, Category category, Account sourceAccount) {
+        if (sourceAccount.getBalance().getAmount().compareTo(amount.getAmount()) < 0) {
+            throw new IllegalStateException("Insufficient funds in account: " + sourceAccount.getName());
+        }
+        Expense exp = new Expense(amount, date, description, category, sourceAccount);
+        data.getTransactions().add(exp);
+        // trừ tiền
+        sourceAccount.updateBalance(new Money(amount.getAmount().negate(), amount.getCurrency()));
+        return exp;
+    }
+
+    public Transfer performTransfer(Money amount, Date date, String description, Category category,
+                                    String sourceAccountId, String destinationAccountId) {
+        Account src = findAccountById(sourceAccountId)
+                .orElseThrow(() -> new IllegalArgumentException("Source account not found: " + sourceAccountId));
+        Account dst = findAccountById(destinationAccountId)
+                .orElseThrow(() -> new IllegalArgumentException("Destination account not found: " + destinationAccountId));
+        return performTransfer(amount, date, description, category, src, dst);
+    }
+
+    public Transfer performTransfer(Money amount, Date date, String description, Category category,
+                                    Account sourceAccount, Account destinationAccount) {
+        if (sourceAccount.getBalance().getAmount().compareTo(amount.getAmount()) < 0) {
+            throw new IllegalStateException("Insufficient funds in account: " + sourceAccount.getName());
+        }
+        Transfer tr = new Transfer(amount, date, description, category, sourceAccount, destinationAccount);
+        data.getTransactions().add(tr);
+        // chuyển tiền
+        sourceAccount.updateBalance(new Money(amount.getAmount().negate(), amount.getCurrency()));
+        destinationAccount.updateBalance(amount);
+        return tr;
+    }
+
+    private Optional<Account> findAccountById(String accountId) {
+        for (Account a : data.getAccounts()) {
+            if (Objects.equals(a.getAccountId(), accountId)) return Optional.of(a);
+        }
+        return Optional.empty();
+    }
+}
+
+
+_BackupService.java:
+package org.example.finman.repository;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
+public class BackupService {
+
+    public void performBackup() {
+        FilePaths.ensureDirectoriesExist();
+        Path sourcePath = FilePaths.DATA_FILE_PATH;
+
+        if (!Files.exists(sourcePath)) {
+            System.out.println("Không tìm thấy file dữ liệu. Bỏ qua backup.");
+            return;
+        }
+
+        try {
+            String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
+            Path destPath = Paths.get(FilePaths.BACKUP_DIRECTORY, "backup_" + timestamp + ".json");
+            Files.copy(sourcePath, destPath, StandardCopyOption.REPLACE_EXISTING);
+            System.out.println("Backup dữ liệu thành công tới: " + destPath);
+        } catch (IOException e) {
+            System.err.println("Lỗi khi thực hiện backup: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    public void registerBackupOnExit() {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            System.out.println("Ứng dụng đang tắt, thực hiện backup cuối cùng...");
+            performBackup();
+            System.out.println("Backup hoàn tất.");
+        }));
+    }
+}
+
+
+_DataStore.java:
+package org.example.finman.repository;
+
+import org.example.finman.core.ApplicationData;
+
+import java.io.IOException;
+
+public interface DataStore {
+    ApplicationData loadData() throws IOException;
+    void saveData(ApplicationData data) throws IOException;
+}
+
+
+_FilePaths.java:
+package org.example.finman.repository;
+
+import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+public final class FilePaths {
+    private FilePaths() {}
+
+    public static final String DATA_DIRECTORY   = "data";
+    public static final String BACKUP_DIRECTORY = DATA_DIRECTORY + File.separator + "backups";
+    public static final String DATA_FILE_NAME   = "app_data.json";
+    public static final Path   DATA_FILE_PATH   = Paths.get(DATA_DIRECTORY, DATA_FILE_NAME);
+
+    /** Đảm bảo các thư mục data/backups tồn tại. */
+    public static void ensureDirectoriesExist() {
+        try {
+            File dataDir = new File(DATA_DIRECTORY);
+            if (!dataDir.exists()) dataDir.mkdirs();
+
+            File backupDir = new File(BACKUP_DIRECTORY);
+            if (!backupDir.exists()) backupDir.mkdirs();
+        } catch (Exception e) {
+            System.err.println("Lỗi nghiêm trọng: Không thể tạo thư mục lưu trữ.");
+            e.printStackTrace();
+        }
+    }
+}
+
+
+_JsonDataStore.java:
+package org.example.finman.repository;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.example.finman.core.ApplicationData;
+
+import java.io.File;
+import java.io.IOException;
+
+public class JsonDataStore implements DataStore {
+
+    private final ObjectMapper objectMapper;
+    private final File dataFile;
+
+    public JsonDataStore() {
+        this.objectMapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .enable(SerializationFeature.INDENT_OUTPUT)
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+        FilePaths.ensureDirectoriesExist();
+        this.dataFile = FilePaths.DATA_FILE_PATH.toFile();
+    }
+
+    @Override
+    public ApplicationData loadData() throws IOException {
+        if (!dataFile.exists() || dataFile.length() == 0) {
+            System.out.println("Không tìm thấy file dữ liệu, tạo mới.");
+            return new ApplicationData();
+        }
+        try {
+            return objectMapper.readValue(dataFile, ApplicationData.class);
+        } catch (IOException e) {
+            System.err.println("Lỗi khi đọc JSON: " + e.getMessage());
+            throw new IOException("Không thể tải dữ liệu từ file.", e);
+        }
+    }
+
+    @Override
+    public void saveData(ApplicationData data) throws IOException {
+        try {
+            objectMapper.writeValue(dataFile, data);
+        } catch (IOException e) {
+            System.err.println("Lỗi khi ghi JSON: " + e.getMessage());
+            throw new IOException("Không thể lưu dữ liệu.", e);
+        }
+    }
+}
+
+
+_ExportService.java:
+package org.example.finman.service;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+public class ExportService {
+
+    public File exportCSV(Map<String, Object> filters) {
+        TabularData data = requireData(filters);
+        String filename = String.valueOf(filters.getOrDefault("filename", "export.csv"));
+        return writeCsvFile(data, filename);
+    }
+
+    public File exportExcel(Map<String, Object> filters) {
+        TabularData data = requireData(filters);
+        String filename = String.valueOf(filters.getOrDefault("filename", "export.xlsx"));
+        return writeCsvFile(data, filename);
+    }
+
+
+    private TabularData requireData(Map<String, Object> filters) {
+        Objects.requireNonNull(filters, "filters");
+        Object v = filters.get("data");
+        if (!(v instanceof TabularData td)) {
+            throw new IllegalArgumentException("filters['data'] phải là TabularData");
+        }
+        return td;
+    }
+
+    private File writeCsvFile(TabularData data, String filename) {
+        File file = new File(filename);
+        try (OutputStream os = new FileOutputStream(file);
+             OutputStreamWriter osw = new OutputStreamWriter(os, StandardCharsets.UTF_8);
+             BufferedWriter w = new BufferedWriter(osw)) {
+            w.write('\uFEFF');
+            w.write(joinCsv(data.headers));
+            w.write("\r\n");
+            for (List<String> row : data.rows) {
+                w.write(joinCsv(row));
+                w.write("\r\n");
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return file;
+    }
+
+    private String joinCsv(List<String> cols) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < cols.size(); i++) {
+            if (i > 0) sb.append(',');
+            sb.append(escape(cols.get(i)));
+        }
+        return sb.toString();
+    }
+
+    private String escape(String s) {
+        if (s == null) return "";
+        boolean needQuote = s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r");
+        String out = s.replace("\"", "\"\"");
+        return needQuote ? "\"" + out + "\"" : out;
+    }
+
+
+    public static final class TabularData {
+        public final List<String> headers;
+        public final List<List<String>> rows;
+
+        public TabularData(List<String> headers, List<List<String>> rows) {
+            this.headers = Objects.requireNonNull(headers);
+            this.rows = Objects.requireNonNull(rows);
+        }
+    }
+}
+
+
+_ForecastService.java:
+package org.example.finman.service;
+
+import org.example.finman.core.*;
+import org.example.finman.value.Money;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.*;
+
+public class ForecastService {
+
+    public Forecast projectBalance(List<Transaction> transactions,
+                                   List<Account> accounts,
+                                   int horizonDays) {
+        Objects.requireNonNull(transactions, "transactions");
+        Objects.requireNonNull(accounts, "accounts");
+        if (horizonDays <= 0) throw new IllegalArgumentException("horizonDays > 0");
+
+        BigDecimal currentTotal = accounts.stream()
+                .map(a -> a.getBalance().getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        LocalDate today = LocalDate.now();
+        LocalDate start = today.minusDays(30);
+
+        BigDecimal in30 = BigDecimal.ZERO;
+        BigDecimal out30 = BigDecimal.ZERO;
+
+        for (Transaction t : transactions) {
+            LocalDate d = t.getDate().toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+            if (d.isBefore(start) || d.isAfter(today)) continue;
+
+            if (t instanceof Income) in30 = in30.add(t.getAmount().getAmount());
+            else if (t instanceof Expense) out30 = out30.add(t.getAmount().getAmount());
+        }
+
+        BigDecimal netPerDay = in30.subtract(out30)
+                .divide(BigDecimal.valueOf(30), 8, RoundingMode.HALF_UP);
+
+        List<ForecastPoint> points = new ArrayList<>();
+        BigDecimal running = currentTotal;
+        for (int i = 1; i <= horizonDays; i++) {
+            running = running.add(netPerDay);
+            points.add(new ForecastPoint(today.plusDays(i), new Money(running, "VND")));
+        }
+        return new Forecast(points);
+    }
+
+    public Forecast projectGoal(SavingsGoal goal) {
+        Objects.requireNonNull(goal, "goal");
+
+        LocalDate today = LocalDate.now();
+        LocalDate deadline = goal.getDeadline().toInstant()
+                .atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+
+        long daysLeft = Math.max(1, java.time.temporal.ChronoUnit.DAYS.between(today, deadline));
+
+        BigDecimal remain = goal.getTargetAmount().getAmount()
+                .subtract(goal.getCurrentAmount().getAmount());
+        BigDecimal perDay = remain.divide(BigDecimal.valueOf(daysLeft), 8, RoundingMode.HALF_UP);
+
+        List<ForecastPoint> points = new ArrayList<>();
+        BigDecimal running = goal.getCurrentAmount().getAmount();
+        for (int i = 1; i <= daysLeft; i++) {
+            running = running.add(perDay);
+            points.add(new ForecastPoint(today.plusDays(i),
+                    new Money(running, goal.getTargetAmount().getCurrency())));
+        }
+        return new Forecast(points);
+    }
+}
+
+
+_JarService.java:
+package org.example.finman.service;
+
+import org.example.finman.core.Jar;
+import org.example.finman.enums.JarType;
+import org.example.finman.value.Money;
+
+import java.math.BigDecimal;
+import java.util.*;
+
+public class JarService {
+    public void configureJars(List<Jar> jars, Map<JarType, Double> percentByJar) {
+        Objects.requireNonNull(jars, "jars");
+        Objects.requireNonNull(percentByJar, "percentByJar");
+
+        double sum = percentByJar.values().stream()
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue).sum();
+        if (sum > 1.000001) throw new IllegalArgumentException("Tổng phần trăm jars phải <= 100%");
+
+        for (Map.Entry<JarType, Double> e : percentByJar.entrySet()) {
+            JarType type = e.getKey();
+            double pct = e.getValue() == null ? 0.0 : e.getValue();
+
+            Jar jar = jars.stream().filter(j -> j.getType() == type).findFirst().orElse(null);
+            if (jar == null) {
+                jars.add(new Jar(type.getDisplayName(), type, pct, new Money(BigDecimal.ZERO, "VND")));
+            } else {
+                jar.setPercentage(pct);
+            }
+        }
+    }
+
+    public void allocateIncome(List<Jar> jars, Money income) {
+        Objects.requireNonNull(jars, "jars");
+        Objects.requireNonNull(income, "income");
+        if (jars.isEmpty()) return;
+
+        BigDecimal total = income.getAmount();
+        BigDecimal allocated = BigDecimal.ZERO;
+        Jar fallback = jars.stream().filter(j -> j.getType() == JarType.NECESSITIES).findFirst()
+                .orElse(jars.get(0));
+
+        for (int i = 0; i < jars.size(); i++) {
+            Jar j = jars.get(i);
+            BigDecimal portion;
+
+            if (i == jars.size() - 1) {
+                portion = total.subtract(allocated);
+            } else {
+                portion = total.multiply(BigDecimal.valueOf(j.getPercentage()));
+                portion = portion.setScale(2, BigDecimal.ROUND_HALF_UP);
+                allocated = allocated.add(portion);
+            }
+
+            if (j == fallback) {
+            }
+            j.setCurrentAmount(j.getCurrentAmount().add(new Money(portion, income.getCurrency())));
+        }
+
+        BigDecimal sumNow = jars.stream().map(j -> j.getCurrentAmount().getAmount()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal diff = total.subtract(allocated);
+        if (diff.signum() != 0) {
+            fallback.setCurrentAmount(fallback.getCurrentAmount().add(new Money(diff, income.getCurrency())));
+        }
+    }
+
+    public Map<JarType, Money> viewBalances(List<Jar> jars) {
+        Map<JarType, Money> out = new LinkedHashMap<>();
+        for (Jar j : jars) out.put(j.getType(), j.getCurrentAmount());
+        return out;
+    }
+}
+
+
+_NotificationService.java:
+package org.example.finman.service;
+
+import org.example.finman.core.LoanRecord;
+import org.example.finman.core.Reminder;
+
+import java.util.*;
+
+public class NotificationService {
+
+    public List<Reminder> checkDueDates(List<LoanRecord> loanRecords) {
+        return checkDueDates(loanRecords, 7);
+    }
+
+    public List<Reminder> checkDueDates(List<LoanRecord> loanRecords, int daysAhead) {
+        Objects.requireNonNull(loanRecords, "loanRecords");
+
+        Date today = new Date();
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(today);
+        cal.add(Calendar.DATE, daysAhead);
+        Date threshold = cal.getTime();
+
+        List<Reminder> out = new ArrayList<>();
+        for (LoanRecord lr : loanRecords) {
+            if (lr.isSettled()) continue;
+
+            Date due = lr.getDueDate();
+            if (due.before(today)) {
+                out.add(new Reminder("Overdue loan: " + lr.getLoanId(), due, false));
+            } else if (!due.after(threshold)) {
+                out.add(new Reminder("Upcoming due: " + lr.getLoanId(), due, false));
+            }
+        }
+        return out;
+    }
+}
+
+
+_ReportGenerator.java:
+package org.example.finman.service;
+
+import org.example.finman.core.*;
+import org.example.finman.enums.InterestType;
+import org.example.finman.value.Money;
+
+import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.*;
+
+/**
+ * ReportGenerator: tạo các báo cáo Thu/Chi, theo Tài khoản, và Khoản vay.
+ * Thuần logic, không dính lưu trữ; truyền dữ liệu đầu vào qua tham số.
+ */
+public class ReportGenerator {
+
+    public IncomeExpenseReport generateIncomeExpenseReport(
+            List<Transaction> transactions,
+            Date start, Date end
+    ) {
+        Objects.requireNonNull(transactions, "transactions");
+
+        BigDecimal totalIncome = BigDecimal.ZERO;
+        BigDecimal totalExpense = BigDecimal.ZERO;
+        Map<String, Money> spendingByCategory = new LinkedHashMap<>();
+        String currency = "VND";
+
+        for (Transaction t : transactions) {
+            if (!within(t.getDate(), start, end)) continue;
+
+            Money amt = t.getAmount();
+            if (amt != null) currency = amt.getCurrency();
+            BigDecimal val = (amt == null) ? BigDecimal.ZERO : amt.getAmount();
+
+            if (t instanceof Income) {
+                totalIncome = totalIncome.add(val);
+            } else if (t instanceof Expense) {
+                totalExpense = totalExpense.add(val);
+                String catName = (t.getCategory() == null) ? "(không phân loại)" : t.getCategory().getName();
+                Money prev = spendingByCategory.getOrDefault(catName, new Money(BigDecimal.ZERO, currency));
+                spendingByCategory.put(catName, new Money(prev.getAmount().add(val), currency));
+            }
+        }
+
+        Money inc = new Money(totalIncome, currency);
+        Money exp = new Money(totalExpense, currency);
+        Money net = new Money(inc.getAmount().subtract(exp.getAmount()), currency);
+
+        return new IncomeExpenseReport(
+                "Income/Expense Report",
+                LocalDate.now(),
+                new Report.DateRange(toLocal(start), toLocal(end)),
+                inc, exp, net,
+                spendingByCategory
+        );
+    }
+
+    public AccountReport generateAccountReport(
+            Account account,
+            List<Transaction> transactions,
+            Date start, Date end
+    ) {
+        Objects.requireNonNull(account, "account");
+        Objects.requireNonNull(transactions, "transactions");
+
+        BigDecimal delta = BigDecimal.ZERO;
+        String currency = account.getBalance().getCurrency();
+
+        for (Transaction t : transactions) {
+            if (!within(t.getDate(), start, end)) continue;
+
+            if (t instanceof Income i) {
+                if (i.getDestination().getAccountId().equals(account.getAccountId())) {
+                    delta = delta.add(i.getAmount().getAmount());
+                }
+            } else if (t instanceof Expense e) {
+                Account src = resolveExpenseSource(e);
+                if (src != null && src.getAccountId().equals(account.getAccountId())) {
+                    delta = delta.subtract(e.getAmount().getAmount());
+                }
+            } else if (t instanceof Transfer tr) {
+                if (tr.getSourceAccount().getAccountId().equals(account.getAccountId())) {
+                    delta = delta.subtract(tr.getAmount().getAmount());
+                } else if (tr.getDestinationAccount().getAccountId().equals(account.getAccountId())) {
+                    delta = delta.add(tr.getAmount().getAmount());
+                }
+            }
+        }
+
+        BigDecimal endBal = account.getBalance().getAmount();
+        BigDecimal startBal = endBal.subtract(delta);
+
+        return new AccountReport(
+                "Account Report: " + account.getName(),
+                LocalDate.now(),
+                new Report.DateRange(toLocal(start), toLocal(end)),
+                account.getName(),
+                new Money(startBal, currency),
+                new Money(endBal, currency)
+        );
+    }
+
+    public LoanReport generateLoanReport(
+            List<LoanRecord> loanRecords,
+            Date start, Date end
+    ) {
+        Objects.requireNonNull(loanRecords, "loanRecords");
+
+        BigDecimal totalBorrowed = BigDecimal.ZERO;
+        BigDecimal totalLent = BigDecimal.ZERO;
+        BigDecimal remainingDebt = BigDecimal.ZERO;
+        String currency = "VND";
+
+        Date asOf = new Date();
+
+        for (LoanRecord lr : loanRecords) {
+            if (!within(lr.getIssueDate(), start, end)) continue;
+
+            Money principal = lr.getPrincipal();
+            if (principal != null) currency = principal.getCurrency();
+            BigDecimal p = (principal == null) ? BigDecimal.ZERO : principal.getAmount();
+
+            if (lr instanceof Loan) {
+                totalBorrowed = totalBorrowed.add(p);
+                BigDecimal remain = computeRemaining(lr, asOf);
+                remainingDebt = remainingDebt.add(remain.max(BigDecimal.ZERO));
+            } else if (lr instanceof Lending) {
+                totalLent = totalLent.add(p);
+            }
+        }
+
+        return new LoanReport(
+                "Loan Report",
+                LocalDate.now(),
+                new Report.DateRange(toLocal(start), toLocal(end)),
+                new Money(totalBorrowed, currency),
+                new Money(totalLent, currency),
+                new Money(remainingDebt, currency)
+        );
+    }
+
+    private static boolean within(Date d, Date start, Date end) {
+        if (d == null) return false;
+        boolean okStart = (start == null) || !d.before(start);
+        boolean okEnd   = (end == null)   || !d.after(end);
+        return okStart && okEnd;
+    }
+
+    private static LocalDate toLocal(Date d) {
+        if (d == null) return null;
+        return Instant.ofEpochMilli(d.getTime()).atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    private static Account resolveExpenseSource(Expense e) {
+        try {
+            Method m = e.getClass().getMethod("getSourceAccount");
+            Object v = m.invoke(e);
+            return (v instanceof Account) ? (Account) v : null;
+        } catch (ReflectiveOperationException ignored) { }
+        try {
+            Method m = e.getClass().getMethod("getSource");
+            Object v = m.invoke(e);
+            return (v instanceof Account) ? (Account) v : null;
+        } catch (ReflectiveOperationException ignored) { }
+        return null;
+    }
+
+    private static BigDecimal computeRemaining(LoanRecord lr, Date asOf) {
+        BigDecimal principal = (lr.getPrincipal() == null) ? BigDecimal.ZERO : lr.getPrincipal().getAmount();
+        BigDecimal paid = BigDecimal.ZERO;
+        if (lr.getPaymentHistory() != null) {
+            for (Payment p : lr.getPaymentHistory()) {
+                if (p.getAmount() != null) {
+                    paid = paid.add(p.getAmount().getAmount());
+                }
+            }
+        }
+        BigDecimal interest = computeInterest(
+                principal,
+                lr.getInterestRate(),
+                lr.getInterestType(),
+                lr.getIssueDate(),
+                asOf
+        );
+        return principal.add(interest).subtract(paid);
+    }
+
+    private static BigDecimal computeInterest(BigDecimal principal, double rate, InterestType type, Date start, Date asOf) {
+        if (principal == null) principal = BigDecimal.ZERO;
+        if (start == null || asOf == null) return BigDecimal.ZERO;
+
+        long days = Math.max(0, (asOf.getTime() - start.getTime()) / (1000L * 60 * 60 * 24));
+        double years = days / 365.0;
+
+        if (type == InterestType.SIMPLE) {
+            return principal.multiply(BigDecimal.valueOf(rate * years));
+        } else {
+            double factor = Math.pow(1 + rate, years);
+            return principal.multiply(BigDecimal.valueOf(factor)).subtract(principal);
+        }
+    }
+}
+
+
+_AccountsTableModel.java:
+package org.example.finman.ui.model;
+
+import org.example.finman.core.Account;
+import org.example.finman.util.MoneyFormatter;
+
+import javax.swing.table.AbstractTableModel;
+import java.util.ArrayList;
+import java.util.List;
+
+public class AccountsTableModel extends AbstractTableModel {
+    private final String[] cols = {"ID", "Tên", "Loại", "Số dư", "Hoạt động"};
+    private final List<Account> rows = new ArrayList<>();
+
+    public void setRows(List<Account> items) {
+        rows.clear();
+        if (items != null) rows.addAll(items);
+        fireTableDataChanged();
+    }
+
+    public Account getRow(int modelRow) {
+        return rows.get(modelRow);
+    }
+
+    @Override public int getRowCount() { return rows.size(); }
+    @Override public int getColumnCount() { return cols.length; }
+    @Override public String getColumnName(int c) { return cols[c]; }
+
+    @Override
+    public Object getValueAt(int rowIndex, int columnIndex) {
+        Account a = rows.get(rowIndex);
+        return switch (columnIndex) {
+            case 0 -> a.getAccountId();
+            case 1 -> a.getName();
+            case 2 -> a.getType().name();
+            case 3 -> MoneyFormatter.fmt(a.getBalance());
+            case 4 -> a.isActive() ? "✓" : "✗";
+            default -> "";
+        };
+    }
+}
+
+
+_TransactionTableModel.java:
+package org.example.finman.ui.model;
+
+import org.example.finman.core.*;
+import org.example.finman.util.MoneyFormatter;
+
+import javax.swing.table.AbstractTableModel;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.List;
+
+public class TransactionsTableModel extends AbstractTableModel {
+    private final String[] columns = { "ID", "Ngày", "Loại", "Nguồn", "Đích", "Danh mục", "Số tiền", "Ghi chú" };
+    private final SimpleDateFormat df = new SimpleDateFormat("dd/MM/yyyy");
+    private final List<Transaction> rows = new ArrayList<>();
+
+    public void setRows(List<Transaction> items) {
+        rows.clear();
+        if (items != null) rows.addAll(items);
+        fireTableDataChanged();
+    }
+
+    public Transaction getRowAt(int modelRow) { return rows.get(modelRow); }
+    @Override public int getRowCount() { return rows.size(); }
+    @Override public int getColumnCount() { return columns.length; }
+    @Override public String getColumnName(int column) { return columns[column]; }
+
+    @Override
+    public Object getValueAt(int rowIndex, int columnIndex) {
+        Transaction t = rows.get(rowIndex);
+        String date = (t.getDate() == null) ? "" : df.format(t.getDate());
+        String type = (t instanceof Income) ? "Thu nhập"
+                     : (t instanceof Expense) ? "Chi tiêu"
+                     : (t instanceof Transfer) ? "Chuyển khoản" : "Khác";
+        String src = "-";
+        if (t instanceof Expense e) src = e.getSourceAccount() != null ? e.getSourceAccount().getName() : "-";
+        else if (t instanceof Transfer tr) src = tr.getSourceAccount() != null ? tr.getSourceAccount().getName() : "-";
+        String dst = "-";
+        if (t instanceof Income i) dst = i.getDestination() != null ? i.getDestination().getName() : "-";
+        else if (t instanceof Transfer tr) dst = tr.getDestinationAccount() != null ? tr.getDestinationAccount().getName() : "-";
+        String cat = (t.getCategory() == null) ? "-" : t.getCategory().getName();
+        String money = (t.getAmount() == null) ? "0" : MoneyFormatter.fmt(t.getAmount());
+        String note = (t.getDescription() == null) ? "" : t.getDescription();
+
+        return switch (columnIndex) {
+            case 0 -> t.getTransactionId();
+            case 1 -> date;
+            case 2 -> type;
+            case 3 -> src;
+            case 4 -> dst;
+            case 5 -> cat;
+            case 6 -> money;
+            case 7 -> note;
+            default -> "";
+        };
+    }
+}
+
+
+_AccountsPanel.java:
+package org.example.finman.ui.panel;
+
+import org.example.finman.core.Account;
+import org.example.finman.core.ApplicationData;
+import org.example.finman.enums.AccountType;
+import org.example.finman.repository.DataStore;
+import org.example.finman.ui.model.AccountsTableModel;
+import org.example.finman.util.EventBus;
+import org.example.finman.value.Money;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.ListSelectionEvent;
+import java.awt.*;
+import java.math.BigDecimal;
+import java.util.Objects;
+
+public class AccountsPanel extends JPanel {
+    private final ApplicationData data;
+    private final DataStore store;
+    private final EventBus bus;
+
+    private final AccountsTableModel model = new AccountsTableModel();
+    private final JTable table = new JTable(model);
+
+    private final JButton addBtn = new JButton("Thêm tài khoản");
+    private final JButton renameBtn = new JButton("Đổi tên");
+    private final JButton delBtn = new JButton("Xoá");
+
+    public AccountsPanel(ApplicationData data,  Object managerIgnored,
+                         DataStore store, EventBus bus) {
+        this.data = Objects.requireNonNull(data);
+        this.store = Objects.requireNonNull(store);
+        this.bus = Objects.requireNonNull(bus);
+
+        setLayout(new BorderLayout(8, 8));
+        setBackground(Color.WHITE);
+        setBorder(new EmptyBorder(8, 8, 8, 8));
+
+        JLabel title = new JLabel("Tài khoản", SwingConstants.CENTER);
+        title.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        add(title, BorderLayout.NORTH);
+
+        table.setRowHeight(26);
+        table.setFillsViewportHeight(true);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        add(new JScrollPane(table), BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
+        actions.add(addBtn);
+        actions.add(renameBtn);
+        actions.add(delBtn);
+        add(actions, BorderLayout.SOUTH);
+
+        addBtn.addActionListener(e -> onAddAccount());
+        renameBtn.addActionListener(e -> onRenameAccount());
+        delBtn.addActionListener(e -> onDeleteAccount());
+
+        table.getSelectionModel().addListSelectionListener(this::onSelectionChanged);
+        renameBtn.setEnabled(false);
+        delBtn.setEnabled(false);
+
+        bus.subscribe(EventBus.Topic.ACCOUNT_CHANGED, t -> SwingUtilities.invokeLater(this::refresh));
+        bus.subscribe(EventBus.Topic.DATA_CHANGED, t -> SwingUtilities.invokeLater(this::refresh));
+
+        refresh();
+    }
+
+    /** Gọi khi cần tải lại bảng từ ApplicationData */
+    public void refresh() {
+        model.setRows(data.getAccounts());
+    }
+
+
+    private void onAddAccount() {
+        JTextField nameTf = new JTextField();
+        JComboBox<AccountType> typeCb = new JComboBox<>(AccountType.values());
+        JTextField balanceTf = new JTextField("0");
+
+        JPanel p = new JPanel(new GridLayout(0, 2, 6, 6));
+        p.add(new JLabel("Tên:")); p.add(nameTf);
+        p.add(new JLabel("Loại:")); p.add(typeCb);
+        p.add(new JLabel("Số dư ban đầu:")); p.add(balanceTf);
+
+        int ok = JOptionPane.showConfirmDialog(this, p, "Thêm tài khoản", JOptionPane.OK_CANCEL_OPTION);
+        if (ok != JOptionPane.OK_OPTION) return;
+
+        String name = nameTf.getText().trim();
+        if (name.isEmpty()) { showError("Tên không được rỗng"); return; }
+
+        BigDecimal amt;
+        try { amt = new BigDecimal(balanceTf.getText().trim()); }
+        catch (Exception ex) { showError("Số dư không hợp lệ"); return; }
+
+        AccountType type = (AccountType) typeCb.getSelectedItem();
+        Account a = new Account(name, new Money(amt, "VND"), type);
+        data.getAccounts().add(a);
+
+        saveAndRefresh();
+        bus.publish(EventBus.Topic.ACCOUNT_CHANGED);
+        bus.publish(EventBus.Topic.DATA_CHANGED);
+        showInfo("Đã thêm tài khoản.");
+    }
+
+    private void onRenameAccount() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow < 0) { showWarn("Vui lòng chọn 1 dòng."); return; }
+        int modelRow = table.convertRowIndexToModel(viewRow);
+        Account a = model.getRow(modelRow);
+
+        String newName = JOptionPane.showInputDialog(this, "Tên mới:", a.getName());
+        if (newName == null) return;
+        newName = newName.trim();
+        if (newName.isEmpty()) { showError("Tên không được rỗng"); return; }
+
+        a.setName(newName);
+        saveAndRefresh();
+        bus.publish(EventBus.Topic.ACCOUNT_CHANGED);
+        bus.publish(EventBus.Topic.DATA_CHANGED);
+        showInfo("Đã đổi tên tài khoản.");
+    }
+
+    private void onDeleteAccount() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow < 0) { showWarn("Vui lòng chọn 1 dòng."); return; }
+        int modelRow = table.convertRowIndexToModel(viewRow);
+        Account a = model.getRow(modelRow);
+
+        int ok = JOptionPane.showConfirmDialog(this,
+                "Xoá tài khoản \"" + a.getName() + "\" ?", "Xác nhận",
+                JOptionPane.YES_NO_OPTION);
+        if (ok != JOptionPane.YES_OPTION) return;
+
+        data.getAccounts().remove(a);
+        saveAndRefresh();
+        bus.publish(EventBus.Topic.ACCOUNT_CHANGED);
+        bus.publish(EventBus.Topic.DATA_CHANGED);
+        showInfo("Đã xoá.");
+    }
+
+    private void onSelectionChanged(ListSelectionEvent e) {
+        boolean has = table.getSelectedRow() >= 0;
+        renameBtn.setEnabled(has);
+        delBtn.setEnabled(has);
+    }
+
+    private void saveAndRefresh() {
+        try { store.saveData(data); }
+        catch (Exception ex) { showError("Lưu dữ liệu thất bại: " + ex.getMessage()); }
+        refresh();
+    }
+
+    private void showInfo(String msg) { JOptionPane.showMessageDialog(this, msg, "Thông báo", JOptionPane.INFORMATION_MESSAGE); }
+    private void showWarn(String msg) { JOptionPane.showMessageDialog(this, msg, "Chú ý", JOptionPane.WARNING_MESSAGE); }
+    private void showError(String msg) { JOptionPane.showMessageDialog(this, msg, "Lỗi", JOptionPane.ERROR_MESSAGE); }
+}
+
+
+_LoansPanel.java:
+package org.example.finman.ui.panel;
+
+import org.example.finman.core.*;
+import org.example.finman.enums.CategoryType;
+import org.example.finman.manager.FinanceManager;
+import org.example.finman.repository.DataStore;
+import org.example.finman.ui.model.TransactionsTableModel;
+import org.example.finman.util.EventBus;
+import org.example.finman.value.Money;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Predicate;
+
+public class LoansPanel extends JPanel {
+
+    private final ApplicationData data;
+    private final FinanceManager manager;
+    private final DataStore store;
+    private final EventBus bus;
+
+    private final TransactionsTableModel model = new TransactionsTableModel();
+    private final JTable table = new JTable(model);
+
+    private final SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd");
+
+    public LoansPanel(ApplicationData data, FinanceManager manager, DataStore store, EventBus bus) {
+        this.data = Objects.requireNonNull(data);
+        this.manager = Objects.requireNonNull(manager);
+        this.store = Objects.requireNonNull(store);
+        this.bus = Objects.requireNonNull(bus);
+
+        buildUI();
+        refresh();
+
+        bus.subscribe(EventBus.Topic.DATA_CHANGED, t -> SwingUtilities.invokeLater(this::refresh));
+        bus.subscribe(EventBus.Topic.TRANSACTION_CHANGED, t -> SwingUtilities.invokeLater(this::refresh));
+        bus.subscribe(EventBus.Topic.ACCOUNT_CHANGED, t -> SwingUtilities.invokeLater(this::refresh));
+    }
+
+    public void refresh() {
+        Predicate<Transaction> isLoanTx = t -> {
+            Category c = t.getCategory();
+            String name = (c == null || c.getName() == null) ? "" : c.getName().toLowerCase();
+            return name.contains("vay");
+        };
+        model.setRows(data.getTransactions().stream().filter(isLoanTx).toList());
+    }
+
+    private void buildUI() {
+        setLayout(new BorderLayout(12, 12));
+        setBackground(Color.WHITE);
+        setBorder(new EmptyBorder(10, 10, 10, 10));
+
+        JLabel title = new JLabel("Khoản vay / Cho vay", SwingConstants.CENTER);
+        title.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        add(title, BorderLayout.NORTH);
+
+        table.setRowHeight(28);
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        table.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 14));
+        add(new JScrollPane(table), BorderLayout.CENTER);
+
+        JButton addBorrowBtn = new JButton("Thêm VAY (bạn vay)");
+        JButton addLendBtn   = new JButton("Thêm CHO VAY (bạn cho vay)");
+        JButton settleBtn    = new JButton("Ghi nhận TRẢ/NHẬN lại");
+        JButton editBtn      = new JButton("Sửa");
+        JButton deleteBtn    = new JButton("Xoá");
+
+        addBorrowBtn.addActionListener(e -> onAddBorrow());
+        addLendBtn.addActionListener(e -> onAddLend());
+        settleBtn.addActionListener(e -> onSettle());
+        editBtn.addActionListener(e -> onEdit());
+        deleteBtn.addActionListener(e -> onDelete());
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
+        actions.add(addBorrowBtn);
+        actions.add(addLendBtn);
+        actions.add(settleBtn);
+        actions.add(editBtn);
+        actions.add(deleteBtn);
+
+        add(actions, BorderLayout.SOUTH);
+    }
+
+    private void onAddBorrow() {
+        try {
+            Account acc = pickAccount("Chọn tài khoản nhận tiền (bạn vay vào tài khoản nào)");
+            if (acc == null) return;
+            BigDecimal amount = inputAmount("Nhập số tiền bạn VAY");
+            if (amount == null) return;
+            String note = inputText("Đối tác / Ghi chú", "Vay");
+            Category cat = new Category("Vay", CategoryType.INCOME);
+
+
+            manager.addIncome(new Money(amount, "VND"), new Date(), note, cat, acc.getAccountId());
+            saveAndBroadcast();
+            JOptionPane.showMessageDialog(this, "✔ Đã ghi nhận khoản VAY.");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+    private void onAddLend() {
+        try {
+            Account acc = pickAccount("Chọn tài khoản chi tiền (bạn cho vay từ tài khoản nào)");
+            if (acc == null) return;
+            BigDecimal amount = inputAmount("Nhập số tiền bạn CHO VAY");
+            if (amount == null) return;
+            String note = inputText("Đối tác / Ghi chú", "Cho vay");
+            Category cat = new Category("Cho vay", CategoryType.EXPENSE);
+
+
+            manager.addExpense(new Money(amount, "VND"), new Date(), note, cat, acc.getAccountId());
+            saveAndBroadcast();
+            JOptionPane.showMessageDialog(this, "✔ Đã ghi nhận khoản CHO VAY.");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+    /** Ghi nhận đã trả (nếu bạn đã vay) hoặc nhận lại (nếu bạn cho vay). */
+    private void onSettle() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Chọn một dòng trước nhé.");
+            return;
+        }
+
+        Transaction t = model.getRowAt(table.convertRowIndexToModel(viewRow));
+        Account acc = pickAccount(t instanceof Income
+                ? "Chọn tài khoản trả tiền (trả khoản VAY)"
+                : "Chọn tài khoản nhận tiền (thu hồi CHO VAY)");
+        if (acc == null) return;
+
+        try {
+            BigDecimal amount = inputAmount("Nhập số tiền trả/nhận lại");
+            if (amount == null) return;
+            String note = inputText("Ghi chú", "Tất toán khoản vay/cho vay");
+
+            if (t instanceof Income) {
+                Category cat = new Category("Trả vay", CategoryType.EXPENSE);
+                manager.addExpense(new Money(amount, "VND"), new Date(), note, cat, acc.getAccountId());
+
+            } else if (t instanceof Expense) {
+                Category cat = new Category("Thu hồi cho vay", CategoryType.INCOME);
+                manager.addIncome(new Money(amount, "VND"), new Date(), note, cat, acc.getAccountId());
+            } else {
+                JOptionPane.showMessageDialog(this, "Dòng này không phải Vay/Cho vay hợp lệ.");
+                return;
+            }
+
+            saveAndBroadcast();
+            JOptionPane.showMessageDialog(this, "✔ Đã ghi nhận tất toán.");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+    /** Sửa thông tin khoản vay/cho vay (theo Transaction). */
+    private void onEdit() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Chọn một dòng trước nhé.");
+            return;
+        }
+        Transaction oldTx = model.getRowAt(table.convertRowIndexToModel(viewRow));
+
+        // Chuẩn bị form
+        JTextField tfAmount = new JTextField(oldTx.getAmount().getAmount().toPlainString());
+        JTextField tfDate   = new JTextField(df.format(oldTx.getDate())); // yyyy-MM-dd
+        JTextField tfNote   = new JTextField(oldTx.getDescription() == null ? "" : oldTx.getDescription());
+
+        // Tài khoản
+        Account[] accounts = data.getAccounts().toArray(new Account[0]);
+        JComboBox<Account> cbAcc = new JComboBox<>(accounts);
+        cbAcc.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Account a) setText(a.getName());
+                return this;
+            }
+        });
+        if (oldTx instanceof Income i) {
+            cbAcc.setSelectedItem(i.getDestination());
+        } else if (oldTx instanceof Expense e) {
+            cbAcc.setSelectedItem(e.getSourceAccount());
+        }
+
+        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
+        form.add(new JLabel("Số tiền")); form.add(tfAmount);
+        form.add(new JLabel("Ngày (yyyy-MM-dd)")); form.add(tfDate);
+        form.add(new JLabel("Ghi chú")); form.add(tfNote);
+        form.add(new JLabel("Tài khoản")); form.add(cbAcc);
+
+        int ok = JOptionPane.showConfirmDialog(this, form, "Sửa khoản vay/cho vay",
+                JOptionPane.OK_CANCEL_OPTION);
+        if (ok != JOptionPane.OK_OPTION) return;
+
+        try {
+            BigDecimal newAmt = new BigDecimal(tfAmount.getText().trim());
+            Date newDate = parseDate(tfDate.getText().trim());
+            String newNote = tfNote.getText().trim();
+            Account newAcc = (Account) cbAcc.getSelectedItem();
+            if (newAcc == null) throw new IllegalArgumentException("Phải chọn tài khoản.");
+
+            // Hoàn tác ảnh hưởng số dư của giao dịch cũ
+            revertBalance(oldTx);
+
+            // Xoá giao dịch cũ
+            data.getTransactions().remove(oldTx);
+
+            // Tạo giao dịch mới với thông tin đã chỉnh
+            if (oldTx instanceof Income) {
+                // vẫn coi là khoản VAY (Income)
+                Category cat = new Category("Vay", CategoryType.INCOME);
+                manager.addIncome(new Money(newAmt, "VND"), newDate, newNote, cat, newAcc.getAccountId());
+            } else if (oldTx instanceof Expense) {
+                // vẫn coi là khoản CHO VAY (Expense)
+                Category cat = new Category("Cho vay", CategoryType.EXPENSE);
+                manager.addExpense(new Money(newAmt, "VND"), newDate, newNote, cat, newAcc.getAccountId());
+            } else {
+                throw new IllegalStateException("Chỉ hỗ trợ sửa Income/Expense của mục Vay/Cho vay.");
+            }
+
+            saveAndBroadcast();
+            JOptionPane.showMessageDialog(this, "✔ Đã cập nhật khoản vay/cho vay.");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+    private void onDelete() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Chọn một dòng trước nhé.");
+            return;
+        }
+        int ok = JOptionPane.showConfirmDialog(this, "Xoá giao dịch vay/cho vay đã chọn?",
+                "Xác nhận", JOptionPane.YES_NO_OPTION);
+        if (ok != JOptionPane.YES_OPTION) return;
+
+        Transaction t = model.getRowAt(table.convertRowIndexToModel(viewRow));
+        try {
+            revertBalance(t);
+            data.getTransactions().remove(t);
+
+            saveAndBroadcast();
+            JOptionPane.showMessageDialog(this, "✔ Đã xoá.");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+
+    private void saveAndBroadcast() throws IOException {
+        store.saveData(data);
+        bus.publish(EventBus.Topic.TRANSACTION_CHANGED);
+        bus.publish(EventBus.Topic.ACCOUNT_CHANGED);
+        bus.publish(EventBus.Topic.DATA_CHANGED);
+        refresh();
+    }
+
+    private BigDecimal inputAmount(String title) {
+        String s = JOptionPane.showInputDialog(this, title, "0");
+        if (s == null) return null;
+        s = s.trim().replace(".", "").replace(",", "");
+        if (s.isEmpty()) return null;
+        return new BigDecimal(s);
+    }
+
+    private String inputText(String title, String def) {
+        String s = JOptionPane.showInputDialog(this, title, def);
+        return s == null ? "" : s.trim();
+    }
+
+    private Account pickAccount(String title) {
+        if (data.getAccounts().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Chưa có tài khoản nào.");
+            return null;
+        }
+        JComboBox<Account> combo = new JComboBox<>(data.getAccounts().toArray(new Account[0]));
+        combo.setRenderer(new DefaultListCellRenderer(){
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Account a) setText(a.getName());
+                return this;
+            }
+        });
+        int ok = JOptionPane.showConfirmDialog(this, combo, title, JOptionPane.OK_CANCEL_OPTION);
+        if (ok != JOptionPane.OK_OPTION) return null;
+        return (Account) combo.getSelectedItem();
+    }
+
+    private void showError(Exception ex) {
+        ex.printStackTrace();
+        JOptionPane.showMessageDialog(this, ex.getMessage() == null ? ex.toString() : ex.getMessage(),
+                "Lỗi", JOptionPane.ERROR_MESSAGE);
+    }
+
+    private void revertBalance(Transaction t) {
+        if (t instanceof Income i) {
+            i.getDestination().updateBalance(new Money(i.getAmount().getAmount().negate(), i.getAmount().getCurrency()));
+        } else if (t instanceof Expense e) {
+            e.getSourceAccount().updateBalance(e.getAmount());
+        } else if (t instanceof Transfer tr) {
+            tr.getSourceAccount().updateBalance(tr.getAmount());
+            tr.getDestinationAccount().updateBalance(new Money(tr.getAmount().getAmount().negate(), tr.getAmount().getCurrency()));
+        }
+    }
+
+    private Date parseDate(String s) throws ParseException {
+        if (s == null || s.isBlank()) return new Date();
+        return df.parse(s.trim());
+    }
+}
+
+
+_ReportsPanel.java:
+package org.example.finman.ui.panel;
+
+import org.example.finman.core.*;
+import org.example.finman.enums.CategoryType;
+import org.example.finman.util.MoneyFormatter;
+
+import javax.swing.*;
+import javax.swing.border.TitledBorder;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
+
+public class ReportsPanel extends JPanel {
+
+    private final ApplicationData data;
+
+    private final JTabbedPane tabs = new JTabbedPane();
+
+    private final JComboBox<String> cbPeriod = new JComboBox<>(new String[]{
+            "Hôm nay", "Tuần này", "Tháng này", "Quý này", "Năm nay", "Tùy chọn"
+    });
+    private final JTextField tfFrom = new JTextField(10);
+    private final JTextField tfTo   = new JTextField(10);
+    private final JButton btnCalcIE = new JButton("Tính");
+
+    private final JLabel lbIncome = new JLabel("0 VND");
+    private final JLabel lbExpense = new JLabel("0 VND");
+    private final JLabel lbNet = new JLabel("0 VND");
+    private final DefaultTableModel byCatModel = new DefaultTableModel(new Object[]{"Danh mục", "Chi tiêu"}, 0);
+    private final JTable tblByCat = new JTable(byCatModel);
+
+    private final JLabel lbBorrowed = new JLabel("0 VND");
+    private final JLabel lbRepaid   = new JLabel("0 VND");
+    private final JLabel lbLent     = new JLabel("0 VND");
+    private final JLabel lbCollected= new JLabel("0 VND");
+    private final JLabel lbDebtRemain   = new JLabel("0 VND");
+    private final JLabel lbLendRemain   = new JLabel("0 VND");
+
+    private final JComboBox<Account> cbAccount = new JComboBox<>();
+    private final JTextField tfAS = new JTextField(10);
+    private final JTextField tfAE = new JTextField(10);
+    private final JButton btnCalcAcc = new JButton("Tính");
+    private final JLabel lbStartBal = new JLabel("-");
+    private final JLabel lbEndBal   = new JLabel("-");
+    private final JLabel lbDelta    = new JLabel("-");
+
+    public ReportsPanel(ApplicationData data) {
+        this.data = Objects.requireNonNull(data, "data");
+        buildUI();
+        wireEvents();
+        refresh();
+    }
+
+
+    public void refresh() {
+        if (cbPeriod.getSelectedIndex() == -1) cbPeriod.setSelectedIndex(2);
+        calcIncomeExpense();
+        calcLoans();
+        reloadAccountsCombo();
+        calcAccountIfPossible();
+    }
+
+    private void buildUI() {
+        setLayout(new BorderLayout(10,10));
+        tabs.setFont(new Font("Segoe UI", Font.PLAIN, 16));
+        tabs.add(" Thu/Chi", buildIncomeExpenseTab());
+        tabs.add(" Vay / Cho vay", buildLoansTab());
+        tabs.add(" Theo tài khoản", buildAccountTab());
+        add(tabs, BorderLayout.CENTER);
+    }
+
+    private JPanel buildIncomeExpenseTab() {
+        JPanel root = new JPanel(new BorderLayout(10,10));
+
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
+        top.setBorder(new TitledBorder("Khoảng thời gian"));
+        top.add(new JLabel("Mốc:"));
+        top.add(cbPeriod);
+        top.add(new JLabel("Từ (yyyy-MM-dd):")); top.add(tfFrom);
+        top.add(new JLabel("Đến (yyyy-MM-dd):")); top.add(tfTo);
+        top.add(btnCalcIE);
+
+        JPanel stats = new JPanel(new GridLayout(1,3,10,10));
+        stats.setBorder(new TitledBorder("Tổng hợp"));
+        stats.add(card("Thu nhập", lbIncome, new Color(0,128,0)));
+        stats.add(card("Chi tiêu", lbExpense, new Color(180,0,0)));
+        stats.add(card("Dòng tiền ròng", lbNet, new Color(30,30,180)));
+
+        JPanel right = new JPanel(new BorderLayout());
+        right.setBorder(new TitledBorder("Chi tiêu theo danh mục"));
+        tblByCat.setRowHeight(24);
+        right.add(new JScrollPane(tblByCat), BorderLayout.CENTER);
+
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, stats, right);
+        split.setResizeWeight(0.45);
+
+        root.add(top, BorderLayout.NORTH);
+        root.add(split, BorderLayout.CENTER);
+        return root;
+    }
+
+    private JPanel buildLoansTab() {
+        JPanel root = new JPanel(new GridLayout(2,1,10,10));
+
+        JPanel g1 = new JPanel(new GridLayout(1,3,10,10));
+        g1.setBorder(new TitledBorder("Khoản vay (bạn VAY)"));
+        g1.add(card("Đã vay", lbBorrowed, new Color(0,128,0)));
+        g1.add(card("Đã trả", lbRepaid,   new Color(180,0,0)));
+        g1.add(card("Còn nợ", lbDebtRemain, new Color(30,30,180)));
+
+        JPanel g2 = new JPanel(new GridLayout(1,3,10,10));
+        g2.setBorder(new TitledBorder("Khoản cho vay (bạn CHO VAY)"));
+        g2.add(card("Đã cho vay", lbLent, new Color(0,128,0)));
+        g2.add(card("Đã thu hồi", lbCollected, new Color(180,0,0)));
+        g2.add(card("Còn cho vay", lbLendRemain, new Color(30,30,180)));
+
+        root.add(g1);
+        root.add(g2);
+        return root;
+    }
+
+    private JPanel buildAccountTab() {
+        JPanel root = new JPanel(new BorderLayout(10,10));
+
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 8,8));
+        top.setBorder(new TitledBorder("Tham số"));
+        top.add(new JLabel("Tài khoản:"));
+        cbAccount.setRenderer(new DefaultListCellRenderer(){
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Account a) setText(a.getName());
+                return this;
+            }
+        });
+        top.add(cbAccount);
+        top.add(new JLabel("Từ (yyyy-MM-dd):")); top.add(tfAS);
+        top.add(new JLabel("Đến (yyyy-MM-dd):")); top.add(tfAE);
+        top.add(btnCalcAcc);
+
+        JPanel stats = new JPanel(new GridLayout(1,3,10,10));
+        stats.add(card("Số dư đầu kỳ", lbStartBal, new Color(60,60,60)));
+        stats.add(card("Số dư cuối kỳ", lbEndBal, new Color(30,30,180)));
+        stats.add(card("Chênh lệch", lbDelta, new Color(0,128,0)));
+
+        root.add(top, BorderLayout.NORTH);
+        root.add(stats, BorderLayout.CENTER);
+        return root;
+    }
+
+    private JPanel card(String title, JLabel value, Color color){
+        JPanel c = new JPanel(new BorderLayout());
+        c.setBorder(BorderFactory.createTitledBorder(title));
+        value.setHorizontalAlignment(SwingConstants.CENTER);
+        value.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        value.setForeground(color);
+        c.add(value, BorderLayout.CENTER);
+        return c;
+    }
+
+    private void wireEvents() {
+        cbPeriod.addActionListener(e -> {
+            LocalDate[] r = presetRange((String) cbPeriod.getSelectedItem());
+            if (r != null) { tfFrom.setText(r[0].toString()); tfTo.setText(r[1].toString()); }
+        });
+        btnCalcIE.addActionListener(e -> calcIncomeExpense());
+        btnCalcAcc.addActionListener(e -> calcAccountIfPossible());
+    }
+
+    private void calcIncomeExpense() {
+        LocalDate[] range = parseRange(tfFrom.getText().trim(), tfTo.getText().trim(),
+                presetRange((String) cbPeriod.getSelectedItem()));
+        LocalDate s = range[0], e = range[1];
+
+        BigDecimal income = BigDecimal.ZERO;
+        BigDecimal expense = BigDecimal.ZERO;
+        Map<String, BigDecimal> byCat = new LinkedHashMap<>();
+
+        for (Transaction t : data.getTransactions()) {
+            if (t == null || t.getDate() == null || t.getAmount() == null || t.getAmount().getAmount() == null) continue;
+            LocalDate d = t.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            if (d.isBefore(s) || d.isAfter(e)) continue;
+
+            BigDecimal v = t.getAmount().getAmount();
+            if (t.getCategory() != null && t.getCategory().getType() == CategoryType.INCOME) {
+                income = income.add(v);
+            } else {
+                expense = expense.add(v);
+                String cat = (t.getCategory() == null || t.getCategory().getName() == null || t.getCategory().getName().isBlank())
+                        ? "Khác" : t.getCategory().getName();
+                byCat.merge(cat, v, BigDecimal::add);
+            }
+        }
+
+        lbIncome.setText(MoneyFormatter.fmt(income.doubleValue()));
+        lbExpense.setText(MoneyFormatter.fmt(expense.doubleValue()));
+        lbNet.setText(MoneyFormatter.fmt(income.subtract(expense).doubleValue()));
+
+        byCatModel.setRowCount(0);
+        for (var e1 : byCat.entrySet()) {
+            byCatModel.addRow(new Object[]{ e1.getKey(), MoneyFormatter.fmt(e1.getValue().doubleValue()) });
+        }
+    }
+
+    private void calcLoans() {
+        BigDecimal borrowed = BigDecimal.ZERO;
+        BigDecimal repaid   = BigDecimal.ZERO;
+        BigDecimal lent     = BigDecimal.ZERO;
+        BigDecimal collected= BigDecimal.ZERO;
+
+        for (Transaction t : data.getTransactions()) {
+            if (t == null || t.getAmount() == null) continue;
+            String name = (t.getCategory() == null || t.getCategory().getName() == null) ? "" : t.getCategory().getName().toLowerCase(Locale.ROOT);
+
+            BigDecimal v = t.getAmount().getAmount();
+            if (name.contains("vay") && t.getCategory().getType() == CategoryType.INCOME) {
+                borrowed = borrowed.add(v);
+            } else if (name.contains("trả vay") && t.getCategory().getType() == CategoryType.EXPENSE) {
+                repaid = repaid.add(v);
+            } else if (name.contains("cho vay") && t.getCategory().getType() == CategoryType.EXPENSE) {
+                lent = lent.add(v);
+            } else if ((name.contains("thu hồi") || name.contains("thu hoi")) && t.getCategory().getType() == CategoryType.INCOME) {
+                collected = collected.add(v);
+            }
+        }
+
+        lbBorrowed.setText(MoneyFormatter.fmt(borrowed.doubleValue()));
+        lbRepaid.setText(MoneyFormatter.fmt(repaid.doubleValue()));
+        lbDebtRemain.setText(MoneyFormatter.fmt(borrowed.subtract(repaid).doubleValue()));
+
+        lbLent.setText(MoneyFormatter.fmt(lent.doubleValue()));
+        lbCollected.setText(MoneyFormatter.fmt(collected.doubleValue()));
+        lbLendRemain.setText(MoneyFormatter.fmt(lent.subtract(collected).doubleValue()));
+    }
+
+    private void reloadAccountsCombo() {
+        cbAccount.removeAllItems();
+        for (Account a : data.getAccounts()) cbAccount.addItem(a);
+    }
+
+    private void calcAccountIfPossible() {
+        Account a = (Account) cbAccount.getSelectedItem();
+        if (a == null) return;
+
+        LocalDate[] range = parseRange(tfAS.getText().trim(), tfAE.getText().trim(),
+                new LocalDate[]{ LocalDate.now().minusMonths(1), LocalDate.now()});
+        LocalDate s = range[0], e = range[1];
+
+        BigDecimal finalBalance = a.getBalance().getAmount();
+        BigDecimal deltaInside = BigDecimal.ZERO;
+        BigDecimal deltaBefore = BigDecimal.ZERO;
+
+        for (Transaction t : data.getTransactions()) {
+            if (t == null || t.getDate() == null || t.getAmount() == null) continue;
+
+            BigDecimal signed = BigDecimal.ZERO;
+            boolean affects = false;
+
+            if (t instanceof Income i) {
+                if (i.getDestination() != null && i.getDestination().getAccountId().equals(a.getAccountId())) {
+                    signed = i.getAmount().getAmount();
+                    affects = true;
+                }
+            } else if (t instanceof Expense ex) {
+                if (ex.getSourceAccount() != null && ex.getSourceAccount().getAccountId().equals(a.getAccountId())) {
+                    signed = ex.getAmount().getAmount().negate();
+                    affects = true;
+                }
+            } else if (t instanceof Transfer tr) {
+                if (tr.getSourceAccount() != null && tr.getSourceAccount().getAccountId().equals(a.getAccountId())) {
+                    signed = tr.getAmount().getAmount().negate(); affects = true;
+                } else if (tr.getDestinationAccount() != null && tr.getDestinationAccount().getAccountId().equals(a.getAccountId())) {
+                    signed = tr.getAmount().getAmount(); affects = true;
+                }
+            }
+
+            if (!affects) continue;
+
+            LocalDate d = t.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            if (d.isBefore(s)) deltaBefore = deltaBefore.add(signed);
+            else if (!d.isAfter(e)) deltaInside = deltaInside.add(signed);
+        }
+
+        BigDecimal start = finalBalance.subtract(deltaInside).subtract(deltaBefore);
+        BigDecimal end   = start.add(deltaInside);
+        BigDecimal diff  = end.subtract(start);
+
+        lbStartBal.setText(MoneyFormatter.fmt(start.doubleValue()));
+        lbEndBal.setText(MoneyFormatter.fmt(end.doubleValue()));
+        lbDelta.setText(MoneyFormatter.fmt(diff.doubleValue()));
+        lbDelta.setForeground(diff.signum() >= 0 ? new Color(0,128,0) : Color.RED);
+    }
+
+    private static LocalDate[] presetRange(String name) {
+        LocalDate today = LocalDate.now();
+        if (name == null) return new LocalDate[]{today.withDayOfMonth(1), today};
+        switch (name) {
+            case "Hôm nay"   -> { return new LocalDate[]{today, today}; }
+            case "Tuần này"  -> { return new LocalDate[]{today.with(java.time.DayOfWeek.MONDAY), today}; }
+            case "Tháng này" -> { return new LocalDate[]{today.withDayOfMonth(1), today}; }
+            case "Quý này"   -> {
+                int q = (today.getMonthValue()-1)/3; int startMonth = q*3 + 1;
+                return new LocalDate[]{ LocalDate.of(today.getYear(), startMonth, 1), today };
+            }
+            case "Năm nay"   -> { return new LocalDate[]{today.withDayOfYear(1), today}; }
+            default          -> { return new LocalDate[]{today.withDayOfMonth(1), today}; }
+        }
+    }
+
+    private static LocalDate[] parseRange(String s, String e, LocalDate[] fallback) {
+        try {
+            LocalDate s0 = (s == null || s.isBlank()) ? null : LocalDate.parse(s.trim());
+            LocalDate e0 = (e == null || e.isBlank()) ? null : LocalDate.parse(e.trim());
+            if (s0 == null || e0 == null) return fallback;
+            if (e0.isBefore(s0)) return new LocalDate[]{e0, s0};
+            return new LocalDate[]{s0, e0};
+        } catch (Exception ex) {
+            return fallback;
+        }
+    }
+}
+
+
+_SettingsPanel.java:
+package org.example.finman.ui.panel;
+
+import org.example.finman.core.ApplicationData;
+import org.example.finman.manager.FinanceManager;
+import org.example.finman.repository.DataStore;
+import org.example.finman.repository.BackupService; // backup ở repository
+import org.example.finman.service.ExportService;
+import org.example.finman.util.EventBus;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.TitledBorder;
+import java.awt.*;
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Objects;
+
+/** Panel Cài đặt: Font, Sao lưu, Xuất CSV (UI trực quan, có File chooser). */
+public class SettingsPanel extends JPanel {
+
+    private final ApplicationData data;
+    private final FinanceManager manager;
+    private final DataStore store;
+    private final EventBus bus;
+
+    // Font
+    private final JSpinner fontSizeSpinner = new JSpinner(new SpinnerNumberModel(15, 10, 30, 1));
+    private final JComboBox<String> fontFamily = new JComboBox<>(GraphicsEnvironment
+            .getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
+
+    // Export
+    private final JTextField exportPathField = new JTextField(24);
+    private final JButton browseBtn = new JButton("Chọn…");
+    private final JButton exportBtn = new JButton("Xuất CSV giao dịch");
+
+    // Backup
+    private final JButton backupBtn = new JButton("Backup ngay");
+
+    public SettingsPanel(ApplicationData data, FinanceManager manager, DataStore store, EventBus bus) {
+        this.data = Objects.requireNonNull(data);
+        this.manager = Objects.requireNonNull(manager);
+        this.store = Objects.requireNonNull(store);
+        this.bus = Objects.requireNonNull(bus);
+
+        buildUI();
+        setupActions();
+        setDefaults();
+    }
+
+    public void refresh() {
+
+    }
+
+    private void buildUI() {
+        setLayout(new BorderLayout(12, 12));
+        setBorder(new EmptyBorder(10, 10, 10, 10));
+
+        JLabel title = new JLabel("Cài đặt", SwingConstants.CENTER);
+        title.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        add(title, BorderLayout.NORTH);
+
+        JPanel content = new JPanel(new GridBagLayout());
+        add(content, BorderLayout.CENTER);
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.gridx = 0; gc.gridy = 0; gc.weightx = 1; gc.fill = GridBagConstraints.HORIZONTAL; gc.insets = new Insets(6,6,6,6);
+
+        JPanel fontPanel = new JPanel(new GridBagLayout());
+        fontPanel.setBorder(new TitledBorder("Hiển thị / Phông chữ"));
+        GridBagConstraints fgc = new GridBagConstraints();
+        fgc.insets = new Insets(4,4,4,4);
+        fgc.gridx = 0; fgc.gridy = 0; fgc.anchor = GridBagConstraints.WEST;
+
+        fontPanel.add(new JLabel("Font:"), fgc);
+        fgc.gridx = 1; fontPanel.add(fontFamily, fgc);
+        fgc.gridx = 0; fgc.gridy = 1; fontPanel.add(new JLabel("Cỡ chữ:"), fgc);
+        fgc.gridx = 1; fontPanel.add(fontSizeSpinner, fgc);
+        fgc.gridx = 2; JButton applyFont = new JButton("Áp dụng"); fontPanel.add(applyFont, fgc);
+        applyFont.addActionListener(e -> applyGlobalFont());
+
+        content.add(fontPanel, gc);
+
+        gc.gridy++;
+        JPanel backupPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        backupPanel.setBorder(new TitledBorder("Sao lưu"));
+        backupPanel.add(new JLabel("Tạo bản sao lưu dữ liệu vào thư mục data/backups"));
+        backupPanel.add(backupBtn);
+        content.add(backupPanel, gc);
+
+        gc.gridy++;
+        JPanel exportPanel = new JPanel(new GridBagLayout());
+        exportPanel.setBorder(new TitledBorder("Xuất CSV"));
+        GridBagConstraints egc = new GridBagConstraints();
+        egc.insets = new Insets(4,4,4,4);
+        egc.anchor = GridBagConstraints.WEST;
+
+        egc.gridx = 0; egc.gridy = 0; exportPanel.add(new JLabel("Lưu vào:"), egc);
+        egc.gridx = 1; egc.weightx = 1; egc.fill = GridBagConstraints.HORIZONTAL; exportPanel.add(exportPathField, egc);
+        egc.gridx = 2; egc.weightx = 0; egc.fill = GridBagConstraints.NONE; exportPanel.add(browseBtn, egc);
+
+        egc.gridx = 1; egc.gridy = 1; exportPanel.add(new JLabel("Sẽ xuất CSV UTF-8 + BOM (đúng tiếng Việt trong Excel)"), egc);
+        egc.gridx = 2; exportPanel.add(exportBtn, egc);
+
+        content.add(exportPanel, gc);
+    }
+
+    private void setupActions() {
+        browseBtn.addActionListener(e -> chooseExportFile());
+        exportBtn.addActionListener(e -> exportTransactionsCsv());
+        backupBtn.addActionListener(e -> doBackup());
+    }
+
+    private void setDefaults() {
+        String ts = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
+        exportPathField.setText(new File("transactions_" + ts + ".csv").getAbsolutePath());
+
+        for (int i = 0; i < fontFamily.getItemCount(); i++) {
+            String f = fontFamily.getItemAt(i);
+            if ("Segoe UI".equalsIgnoreCase(f) || "Arial".equalsIgnoreCase(f)) {
+                fontFamily.setSelectedIndex(i);
+                break;
+            }
+        }
+    }
+
+
+    private void applyGlobalFont() {
+        String family = (String) fontFamily.getSelectedItem();
+        int size = (int) fontSizeSpinner.getValue();
+        Font f = new Font(family != null ? family : "SansSerif", Font.PLAIN, size);
+
+        UIManager.getDefaults().keySet().forEach(k -> {
+            Object v = UIManager.get(k);
+            if (v instanceof Font) UIManager.put(k, f);
+        });
+        Window w = SwingUtilities.getWindowAncestor(this);
+        if (w != null) SwingUtilities.updateComponentTreeUI(w);
+
+        JOptionPane.showMessageDialog(this, "✔ Đã áp dụng font " + f.getFamily() + " " + size);
+    }
+
+    private void doBackup() {
+        try {
+            new BackupService().performBackup();
+            JOptionPane.showMessageDialog(this, "✔ Backup hoàn tất (xem thư mục data/backups).");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+    private void chooseExportFile() {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Chọn nơi lưu CSV");
+        fc.setSelectedFile(new File(exportPathField.getText()));
+        int res = fc.showSaveDialog(this);
+        if (res == JFileChooser.APPROVE_OPTION) {
+            exportPathField.setText(fc.getSelectedFile().getAbsolutePath());
+        }
+    }
+
+    private void exportTransactionsCsv() {
+        try {
+            var headers = java.util.List.of("ID", "Ngày", "Loại", "Nguồn", "Đích", "Danh mục", "Số tiền", "Ghi chú");
+            var rows = new java.util.ArrayList<java.util.List<String>>();
+            var df = new java.text.SimpleDateFormat("dd/MM/yyyy");
+
+            for (var t : data.getTransactions()) {
+                String date = t.getDate() == null ? "" : df.format(t.getDate());
+                String type = (t instanceof org.example.finman.core.Income) ? "Thu nhập"
+                        : (t instanceof org.example.finman.core.Expense) ? "Chi tiêu"
+                        : (t instanceof org.example.finman.core.Transfer) ? "Chuyển khoản" : "Khác";
+
+                String src = "-";
+                if (t instanceof org.example.finman.core.Expense e) {
+                    src = (e.getSourceAccount() != null) ? e.getSourceAccount().getName() : "-";
+                } else if (t instanceof org.example.finman.core.Transfer tr) {
+                    src = (tr.getSourceAccount() != null) ? tr.getSourceAccount().getName() : "-";
+                }
+
+                String dst = "-";
+                if (t instanceof org.example.finman.core.Income i) {
+                    dst = (i.getDestination() != null) ? i.getDestination().getName() : "-";
+                } else if (t instanceof org.example.finman.core.Transfer tr) {
+                    dst = (tr.getDestinationAccount() != null) ? tr.getDestinationAccount().getName() : "-";
+                }
+
+                String cat = (t.getCategory() == null) ? "-" : t.getCategory().getName();
+                String money = (t.getAmount() == null) ? "0"
+                        : t.getAmount().getAmount() + " " + t.getAmount().getCurrency();
+                String note = (t.getDescription() == null) ? "" : t.getDescription();
+
+                rows.add(java.util.List.of(
+                        t.getTransactionId(), date, type, src, dst, cat, money, note
+                ));
+            }
+
+            var td = new ExportService.TabularData(headers, rows);
+            var file = new ExportService().exportCSV(java.util.Map.of(
+                    "filename", exportPathField.getText().trim(),
+                    "data", td
+            ));
+
+            JOptionPane.showMessageDialog(this, "✔ Đã xuất CSV: " + file.getAbsolutePath()
+                    + "\nMã hoá: UTF-8 + BOM (mở Excel sẽ hiển thị đúng tiếng Việt).");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+    private void showError(Exception ex) {
+        ex.printStackTrace();
+        JOptionPane.showMessageDialog(this,
+                ex.getMessage() == null ? ex.toString() : ex.getMessage(),
+                "Lỗi", JOptionPane.ERROR_MESSAGE);
+    }
+}
+
+
+_TransactionsPanel.java:
+package org.example.finman.ui.panel;
+
+import org.example.finman.core.*;
+import org.example.finman.enums.CategoryType;
+import org.example.finman.manager.FinanceManager;
+import org.example.finman.repository.DataStore;
+import org.example.finman.ui.model.TransactionsTableModel;
+import org.example.finman.util.EventBus;
+import org.example.finman.value.Money;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.ParseException;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
+
+/** Panel quản lý GIAO DỊCH: Thu / Chi / Chuyển khoản. */
+public class TransactionsPanel extends JPanel {
+
+    private final ApplicationData data;
+    private final FinanceManager manager;
+    private final DataStore store;
+    private final EventBus bus;
+
+    private final TransactionsTableModel model = new TransactionsTableModel();
+    private final JTable table = new JTable(model);
+
+    private final DecimalFormat amountFmt = new DecimalFormat("#,##0.##");
+
+    public TransactionsPanel(ApplicationData data, FinanceManager manager, DataStore store, EventBus bus) {
+        this.data = Objects.requireNonNull(data);
+        this.manager = Objects.requireNonNull(manager);
+        this.store = Objects.requireNonNull(store);
+        this.bus = Objects.requireNonNull(bus);
+
+        buildUI();
+        refresh();
+
+        bus.subscribe(EventBus.Topic.DATA_CHANGED, t -> SwingUtilities.invokeLater(this::refresh));
+        bus.subscribe(EventBus.Topic.TRANSACTION_CHANGED, t -> SwingUtilities.invokeLater(this::refresh));
+        bus.subscribe(EventBus.Topic.ACCOUNT_CHANGED, t -> SwingUtilities.invokeLater(this::refresh));
+    }
+
+    public void refresh() {
+        model.setRows(List.copyOf(data.getTransactions()));
+    }
+
+    private void buildUI() {
+        setLayout(new BorderLayout(12, 12));
+        setBackground(Color.WHITE);
+        setBorder(new EmptyBorder(10, 10, 10, 10));
+
+        JLabel title = new JLabel("Giao dịch", SwingConstants.CENTER);
+        title.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        add(title, BorderLayout.NORTH);
+
+        table.setRowHeight(28);
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        table.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 14));
+        add(new JScrollPane(table), BorderLayout.CENTER);
+
+        JButton addIncome  = new JButton("Thêm THU");
+        JButton addExpense = new JButton("Thêm CHI");
+        JButton transfer   = new JButton("Chuyển khoản");
+        JButton delete     = new JButton("Xoá");
+
+        addIncome.addActionListener(e -> onAddIncome());
+        addExpense.addActionListener(e -> onAddExpense());
+        transfer.addActionListener(e -> onTransfer());
+        delete.addActionListener(e -> onDelete());
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
+        actions.add(addIncome);
+        actions.add(addExpense);
+        actions.add(transfer);
+        actions.add(delete);
+
+        add(actions, BorderLayout.SOUTH);
+    }
+
+    private void onAddIncome() {
+        try {
+            BigDecimal amt = inputAmount("Nhập số tiền thu");
+            if (amt == null) return;
+
+            Account dest = pickAccount("Chọn tài khoản nhận");
+            if (dest == null) return;
+
+            String note = inputNote("Ghi chú (tuỳ chọn)");
+            Category cat = defaultCategory("Khác (Thu)", CategoryType.INCOME);
+
+            manager.addIncome(new Money(amt, "VND"), new Date(), note, cat, dest);
+
+            afterDataChanged();
+            JOptionPane.showMessageDialog(this, "✔ Đã thêm Thu nhập!");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+    private void onAddExpense() {
+        try {
+            BigDecimal amt = inputAmount("Nhập số tiền chi");
+            if (amt == null) return;
+
+            Account src = pickAccount("Chọn tài khoản chi");
+            if (src == null) return;
+
+            String note = inputNote("Ghi chú (tuỳ chọn)");
+            Category cat = defaultCategory("Khác (Chi)", CategoryType.EXPENSE);
+
+            manager.addExpense(new Money(amt, "VND"), new Date(), note, cat, src);
+
+            afterDataChanged();
+            JOptionPane.showMessageDialog(this, " Đã thêm Chi tiêu!");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+    private void onTransfer() {
+        try {
+            if (data.getAccounts().size() < 2) {
+                JOptionPane.showMessageDialog(this, " Cần ít nhất 2 tài khoản để chuyển khoản.");
+                return;
+            }
+
+            BigDecimal amt = inputAmount("Nhập số tiền cần chuyển");
+            if (amt == null) return;
+
+            Account src = pickAccount("Chọn tài khoản nguồn");
+            if (src == null) return;
+
+            Account dst = pickAccount("Chọn tài khoản đích");
+            if (dst == null) return;
+
+            if (Objects.equals(src.getAccountId(), dst.getAccountId())) {
+                JOptionPane.showMessageDialog(this, " Nguồn và đích không được trùng nhau.");
+                return;
+            }
+
+            String note = inputNote("Ghi chú (tuỳ chọn)");
+            Category cat = defaultCategory("Chuyển khoản", CategoryType.EXPENSE);
+
+            manager.performTransfer(new Money(amt, "VND"), new Date(), note, cat, src, dst);
+
+            afterDataChanged();
+            JOptionPane.showMessageDialog(this, "✔ Đã chuyển khoản!");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+    private void onDelete() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Hãy chọn một giao dịch để xoá.");
+            return;
+        }
+        int modelRow = table.convertRowIndexToModel(viewRow);
+        Transaction t = model.getRowAt(modelRow);
+
+        int ok = JOptionPane.showConfirmDialog(this,
+                "Xoá giao dịch này?", "Xác nhận", JOptionPane.YES_NO_OPTION);
+        if (ok != JOptionPane.YES_OPTION) return;
+
+        try {
+            if (t instanceof Income i) {
+                i.getDestination().updateBalance(new Money(i.getAmount().getAmount().negate(), i.getAmount().getCurrency()));
+            } else if (t instanceof Expense e) {
+                e.getSourceAccount().updateBalance(e.getAmount());
+            } else if (t instanceof Transfer tr) {
+                tr.getSourceAccount().updateBalance(tr.getAmount());
+                tr.getDestinationAccount().updateBalance(new Money(tr.getAmount().getAmount().negate(), tr.getAmount().getCurrency()));
+            }
+            data.getTransactions().remove(t);
+
+            afterDataChanged();
+            JOptionPane.showMessageDialog(this, "✔ Đã xoá giao dịch.");
+        } catch (Exception ex) {
+            showError(ex);
+        }
+    }
+
+
+    private void afterDataChanged() throws IOException {
+        store.saveData(data);
+        bus.publish(EventBus.Topic.TRANSACTION_CHANGED);
+        bus.publish(EventBus.Topic.ACCOUNT_CHANGED);
+        bus.publish(EventBus.Topic.DATA_CHANGED);
+        refresh();
+    }
+
+    private BigDecimal inputAmount(String title) throws ParseException {
+        String s = JOptionPane.showInputDialog(this, title, "0");
+        if (s == null) return null;
+        s = s.trim().replace(".", "").replace(",", "");
+        if (s.isEmpty()) return null;
+        return new BigDecimal(s);
+    }
+
+    private String inputNote(String title) {
+        String s = JOptionPane.showInputDialog(this, title, "");
+        return s == null ? "" : s.trim();
+    }
+
+    private Account pickAccount(String title) {
+        if (data.getAccounts().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "⚠ Chưa có tài khoản nào.");
+            return null;
+        }
+        JComboBox<Account> combo = new JComboBox<>(data.getAccounts().toArray(new Account[0]));
+        combo.setRenderer(new DefaultListCellRenderer(){
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Account a) setText(a.getName());
+                return this;
+            }
+        });
+        int ok = JOptionPane.showConfirmDialog(this, combo, title, JOptionPane.OK_CANCEL_OPTION);
+        if (ok != JOptionPane.OK_OPTION) return null;
+        return (Account) combo.getSelectedItem();
+    }
+
+    private Category defaultCategory(String name, CategoryType type) {
+        return new Category(name, type);
+    }
+
+    private void showError(Exception ex) {
+        ex.printStackTrace();
+        JOptionPane.showMessageDialog(this,
+                ex.getMessage() == null ? ex.toString() : ex.getMessage(),
+                "Lỗi", JOptionPane.ERROR_MESSAGE);
+    }
+}
+
+
+_AppFrame.java:
+package org.example.finman.ui;
+
+import org.example.finman.core.ApplicationData;
+import org.example.finman.manager.FinanceManager;
+import org.example.finman.repository.DataStore;
+import org.example.finman.ui.panel.*;
+import org.example.finman.util.EventBus;
+
+import javax.swing.*;
+import java.awt.*;
+
+public class AppFrame extends JFrame {
+
+    private final ApplicationData data;
+    private final FinanceManager manager;
+    private final DataStore store;
+    private final EventBus bus;
+
+    private AccountsPanel     accountsPanel;
+    private TransactionsPanel transactionsPanel;
+    private ReportsPanel      reportsPanel;
+    private LoansPanel        loansPanel;
+    private SettingsPanel     settingsPanel;
+
+    public AppFrame(ApplicationData data, FinanceManager manager, DataStore store, EventBus bus) {
+        super("Finance Manager");
+        this.data = data;
+        this.manager = manager;
+        this.store = store;
+        this.bus = bus;
+
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(1200, 700);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout());
+
+        initTabs();
+
+        bus.subscribe(EventBus.Topic.DATA_CHANGED,        t -> SwingUtilities.invokeLater(this::refreshAll));
+        bus.subscribe(EventBus.Topic.ACCOUNT_CHANGED,     t -> SwingUtilities.invokeLater(this::refreshAll));
+        bus.subscribe(EventBus.Topic.TRANSACTION_CHANGED, t -> SwingUtilities.invokeLater(this::refreshAll));
+        bus.subscribe(EventBus.Topic.LOAN_CHANGED,        t -> SwingUtilities.invokeLater(this::refreshAll));
+        bus.subscribe(EventBus.Topic.REPORT_GENERATED,    t -> SwingUtilities.invokeLater(this::refreshAll));
+    }
+
+    private void initTabs() {
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.setFont(new Font("Segoe UI", Font.PLAIN, 16));
+
+        accountsPanel     = new AccountsPanel(data, manager, store, bus);
+        transactionsPanel = new TransactionsPanel(data, manager, store, bus);
+        reportsPanel      = new ReportsPanel(data);
+        loansPanel        = new LoansPanel(data, manager, store, bus);
+        settingsPanel     = new SettingsPanel(data, manager, store, bus);
+
+        tabs.addTab(" Tài khoản",  accountsPanel);
+        tabs.addTab(" Giao dịch",  transactionsPanel);
+        tabs.addTab(" Báo cáo",    reportsPanel);
+        tabs.addTab(" Khoản vay",  loansPanel);
+        tabs.addTab(" Cài đặt",    settingsPanel);
+
+        add(tabs, BorderLayout.CENTER);
+    }
+
+    /** Gọi refresh cho các panel khi có sự kiện. */
+    private void refreshAll() {
+        if (accountsPanel     != null) accountsPanel.refresh();
+        if (transactionsPanel != null) transactionsPanel.refresh();
+        if (reportsPanel      != null) reportsPanel.refresh();
+        if (loansPanel        != null) loansPanel.refresh();
+        if (settingsPanel     != null) settingsPanel.refresh();
+    }
+}
+
+
+_Dates.java:
+package org.example.finman.util;
+
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Date;
+
+public final class Dates {
+    private static final DateTimeFormatter VI_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private Dates() {}
+
+    public static LocalDate today() { return LocalDate.now(); }
+
+    public static LocalDate parse(String dateStr) {
+        try { return LocalDate.parse(dateStr, VI_FORMAT); }
+        catch (DateTimeParseException e) { return today(); }
+    }
+
+    public static String format(LocalDate date) { return date == null ? "" : date.format(VI_FORMAT); }
+
+    public static boolean before(LocalDate d1, LocalDate d2) { return d1.isBefore(d2); }
+
+    public static long daysBetween(LocalDate start, LocalDate end) {
+        return java.time.temporal.ChronoUnit.DAYS.between(start, end);
+    }
+
+
+    public static LocalDate toLocalDate(Date date) {
+        if (date == null) return null;
+        return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    public static Date toDate(LocalDate ld) {
+        if (ld == null) return null;
+        return Date.from(ld.atStartOfDay(ZoneId.systemDefault()).toInstant());
+    }
+}
+
+
+_EventBus.java:
+package org.example.finman.util;
+
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
+public final class EventBus {
+
+    public enum Topic {
+        DATA_CHANGED,
+        ACCOUNT_CHANGED,
+        TRANSACTION_CHANGED,
+        LOAN_CHANGED,
+        REPORT_GENERATED
+    }
+
+    public static final class Subscriber {
+        public final Topic topic;
+        public final Consumer<Topic> handler;
+        public Subscriber(Topic topic, Consumer<Topic> handler) {
+            this.topic = Objects.requireNonNull(topic);
+            this.handler = Objects.requireNonNull(handler);
+        }
+    }
+
+    private final CopyOnWriteArrayList<Subscriber> subscribers = new CopyOnWriteArrayList<>();
+
+    public void subscribe(Topic topic, Consumer<Topic> handler) {
+        subscribers.add(new Subscriber(topic, handler));
+    }
+
+    public void unsubscribe(Topic topic, Consumer<Topic> handler) {
+        subscribers.removeIf(s -> s.topic == topic && s.handler == handler);
+    }
+
+    public void publish(Topic topic) {
+        for (Subscriber s : subscribers) {
+            if (s.topic == topic) {
+                try { s.handler.accept(topic); }
+                catch (Throwable t) { t.printStackTrace(); }
+            }
+        }
+    }
+}
+
+
+_Ids.java:
+package org.example.finman.util;
+
+import java.security.SecureRandom;
+import java.util.Locale;
+import java.util.UUID;
+
+/** Sinh mã ID. */
+public final class Ids {
+    private static final SecureRandom RAND = new SecureRandom();
+    private static final char[] ALPHANUM = "0123456789abcdefghijklmnopqrstuvwxyz".toCharArray();
+
+    private Ids() {}
+
+    /** UUID 8 ký tự (base36). */
+    public static String shortId() {
+        long x = Math.abs(RAND.nextLong());
+        String s = Long.toString(x, 36);
+        if (s.length() >= 8) return s.substring(0, 8);
+        return String.format(Locale.ROOT, "%1$8s", s).replace(' ', '0');
+    }
+
+    /** UUID đầy đủ. */
+    public static String fullId() {
+        return UUID.randomUUID().toString();
+    }
+}
+
+
+_MoneyFormatter.java:
+package org.example.finman.util;
+
+import org.example.finman.value.Money;
+
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
+
+/**
+ * Định dạng tiền tệ (mặc định kiểu Việt Nam).
+ * Ví dụ: 100000 -> "100.000 VND"
+ */
+public final class MoneyFormatter {
+    private static final DecimalFormatSymbols VI;
+    private static final DecimalFormat VND_FORMAT;
+
+    static {
+        VI = new DecimalFormatSymbols(new Locale("vi", "VN"));
+        VI.setGroupingSeparator('.');  // 1.000
+        VI.setDecimalSeparator(',');   // 1,25
+        VND_FORMAT = new DecimalFormat("#,##0.##", VI);
+    }
+
+    private MoneyFormatter() {}
+
+    /** Định dạng Money; null -> "0 VND". */
+    public static String fmt(Money money) {
+        if (money == null || money.getAmount() == null) return "0 VND";
+        return fmt(money.getAmount()) + " " + (money.getCurrency() == null ? "VND" : money.getCurrency());
+    }
+
+    /** Định dạng BigDecimal theo VND (không kèm đơn vị). */
+    public static String fmt(BigDecimal value) {
+        if (value == null) return "0";
+        return VND_FORMAT.format(value);
+    }
+
+    /** Định dạng double nhanh, thêm đơn vị VND. */
+    public static String fmt(double value) {
+        return VND_FORMAT.format(value) + " VND";
+    }
+}
+
+
+_Money.java:
+package org.example.finman.value;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import java.math.BigDecimal;
+
+public final class Money {
+    private final BigDecimal amount;
+    private final String currency;
+
+    @JsonCreator
+    public Money(@JsonProperty("amount") BigDecimal amount, @JsonProperty("currency") String currency) {
+        this.amount = amount;
+        this.currency = currency;
+    }
+
+
+    public BigDecimal getAmount() {
+        return this.amount;
+    }
+
+    public String getCurrency() {
+        return this.currency;
+    }
+
+    public Money add(Money other) {
+        return new Money(this.amount.add(other.amount), this.currency);
+    }
+
+    public Money subtract(Money other) {
+        return new Money(this.amount.subtract(other.amount), this.currency);
+    }
+
+    @Override
+    public String toString() {
+        return this.amount.doubleValue() + " " + this.currency;
+    }
+}
+
+
+_Main.java:
+package org.example.finman;
+
+import org.example.finman.core.ApplicationData;
+import org.example.finman.manager.FinanceManager;
+import org.example.finman.repository.BackupService;
+import org.example.finman.repository.DataStore;
+import org.example.finman.repository.JsonDataStore;
+import org.example.finman.ui.AppFrame;
+import org.example.finman.util.EventBus;
+
+import javax.swing.*;
+import java.awt.*;
+import java.io.IOException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+public final class Main {
+    private static final Logger LOG = Logger.getLogger("finman");
+
+    public static void main(String[] args) {
+        try {
+            for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
+                if ("Nimbus".equalsIgnoreCase(info.getName())) {
+                    UIManager.setLookAndFeel(info.getClassName());
+                    break;
+                }
+            }
+        } catch (Exception ignore) {  }
+
+        // Font mặc định to, dễ nhìn
+        setupGlobalFont();
+
+        SwingUtilities.invokeLater(() -> {
+            // Khởi tạo hạ tầng
+            DataStore store = new JsonDataStore();
+            BackupService backup = new BackupService();
+            backup.registerBackupOnExit();
+            EventBus bus = new EventBus();
+
+            // Nạp dữ liệu
+            ApplicationData data;
+            try {
+                data = store.loadData();
+            } catch (IOException e) {
+                LOG.log(Level.WARNING, "Không tải được dữ liệu, tạo mới.", e);
+                data = new ApplicationData();
+            }
+
+            FinanceManager manager = new FinanceManager(data);
+
+            // Mở UI
+            AppFrame frame = new AppFrame(data, manager, store, bus);
+            frame.setVisible(true);
+        });
+    }
+
+
+    private static void setupGlobalFont() {
+        String name = System.getProperty("finman.font.name", "Segoe UI");
+        int size;
+        try {
+            size = Integer.parseInt(System.getProperty("finman.font.size", "15"));
+        } catch (NumberFormatException e) {
+            size = 15;
+        }
+        final Font f = new Font(name, Font.PLAIN, size);
+
+        UIDefaults defaults = UIManager.getDefaults();
+        for (Object key : defaults.keySet()) {
+            Object v = defaults.get(key);
+            if (v instanceof Font) {
+                UIManager.put(key, f);
+            }
+        }
+    }
+}
